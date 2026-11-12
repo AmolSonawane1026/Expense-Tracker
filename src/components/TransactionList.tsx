@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { IExpense, TransactionType, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '@/types/expense';
+import { IExpense, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '@/types/expense';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { Search, Filter, ArrowUpDown, Trash2, Edit2, Calendar, CreditCard } from 'lucide-react';
 

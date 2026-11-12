@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Budget from '@/models/Budget';
 import Expense from '@/models/Expense';
+import mongoose from 'mongoose';
 
 export async function GET() {
   try {
@@ -99,9 +100,9 @@ export async function DELETE(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const id = searchParams.get('id');
 
-    if (!id) {
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json(
-        { success: false, error: 'Budget ID is required' },
+        { success: false, error: 'Valid Budget ID is required' },
         { status: 400 }
       );
     }

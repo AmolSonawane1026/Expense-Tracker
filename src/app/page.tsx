@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import Navbar from '@/components/Navbar';
 import SummaryCards from '@/components/SummaryCards';
 import CategoryChart from '@/components/CategoryChart';
@@ -12,6 +12,30 @@ import BudgetModal from '@/components/BudgetModal';
 import { IExpense, IBudget, AnalyticsSummary } from '@/types/expense';
 import { downloadCSV } from '@/lib/utils';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+
+interface FiltersState {
+  search: string;
+  type: string;
+  category: string;
+  sort: string;
+}
+
+async function fetchDashboardData(filters: FiltersState) {
+  const params = new URLSearchParams();
+  if (filters.search) params.set('search', filters.search);
+  if (filters.type && filters.type !== 'all') params.set('type', filters.type);
+  if (filters.category && filters.category !== 'all') params.set('category', filters.category);
+  if (filters.sort) params.set('sort', filters.sort);
+
+  const [healthRes, expRes, analRes, budRes] = await Promise.allSettled([
+    fetch('/api/health').then((r) => r.json()),
+    fetch(`/api/expenses?${params.toString()}`).then((r) => r.json()),
+    fetch('/api/analytics').then((r) => r.json()),
+    fetch('/api/budgets').then((r) => r.json()),
+  ]);
+
+  return { healthRes, expRes, analRes, budRes };
+}
 
 export default function HomePage() {
   const [dbStatus, setDbStatus] = useState<'connected' | 'connecting' | 'disconnected'>('connecting');
@@ -37,92 +61,64 @@ export default function HomePage() {
   const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
   const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<IExpense | null>(null);
+  const [reloadTrigger, setReloadTrigger] = useState(0);
 
   // Filters state
-  const [filters, setFilters] = useState({
+  const [filters, setFilters] = useState<FiltersState>({
     search: '',
     type: 'all',
     category: 'all',
     sort: 'date_desc',
   });
 
-  // Check database health
-  const checkHealth = useCallback(async () => {
-    try {
-      const res = await fetch('/api/health');
-      const data = await res.json();
-      if (res.ok && data.status === 'connected') {
-        setDbStatus('connected');
-        setDbError(null);
-      } else {
-        setDbStatus('disconnected');
-        setDbError(data.error || 'Database connection could not be established.');
-      }
-    } catch {
-      setDbStatus('disconnected');
-      setDbError('Cannot reach backend health API. Ensure your local server is running.');
-    }
-  }, []);
-
-  // Fetch transactions with filters
-  const fetchTransactions = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      const params = new URLSearchParams();
-      if (filters.search) params.set('search', filters.search);
-      if (filters.type && filters.type !== 'all') params.set('type', filters.type);
-      if (filters.category && filters.category !== 'all') params.set('category', filters.category);
-      if (filters.sort) params.set('sort', filters.sort);
-
-      const res = await fetch(`/api/expenses?${params.toString()}`);
-      const json = await res.json();
-      if (json.success) {
-        setTransactions(json.data);
-      }
-    } catch (err) {
-      console.error('Failed to load transactions:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [filters]);
-
-  // Fetch analytics
-  const fetchAnalytics = useCallback(async () => {
-    try {
-      const res = await fetch('/api/analytics');
-      const json = await res.json();
-      if (json.success) {
-        setAnalytics(json.data);
-      }
-    } catch (err) {
-      console.error('Failed to load analytics:', err);
-    }
-  }, []);
-
-  // Fetch budgets
-  const fetchBudgets = useCallback(async () => {
-    try {
-      const res = await fetch('/api/budgets');
-      const json = await res.json();
-      if (json.success) {
-        setBudgets(json.data);
-      }
-    } catch (err) {
-      console.error('Failed to load budgets:', err);
-    }
-  }, []);
-
-  // Reload all dashboard data
-  const refreshAll = useCallback(() => {
-    checkHealth();
-    fetchTransactions();
-    fetchAnalytics();
-    fetchBudgets();
-  }, [checkHealth, fetchTransactions, fetchAnalytics, fetchBudgets]);
+  const reloadData = () => {
+    setReloadTrigger((prev) => prev + 1);
+  };
 
   useEffect(() => {
-    refreshAll();
-  }, [refreshAll]);
+    let active = true;
+
+    fetchDashboardData(filters)
+      .then(({ healthRes, expRes, analRes, budRes }) => {
+        if (!active) return;
+        setIsLoading(false);
+
+        if (healthRes.status === 'fulfilled' && healthRes.value?.status === 'connected') {
+          setDbStatus('connected');
+          setDbError(null);
+        } else {
+          setDbStatus('disconnected');
+          const errMsg =
+            healthRes.status === 'fulfilled'
+              ? healthRes.value?.error
+              : 'Database connection failed';
+          setDbError(errMsg || 'Cannot reach database. Verify MONGODB_URI in .env.local');
+        }
+
+        if (expRes.status === 'fulfilled' && expRes.value?.success) {
+          setTransactions(expRes.value.data || []);
+        }
+
+        if (analRes.status === 'fulfilled' && analRes.value?.success) {
+          setAnalytics(analRes.value.data);
+        }
+
+        if (budRes.status === 'fulfilled' && budRes.value?.success) {
+          setBudgets(budRes.value.data || []);
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        console.error('Failed to load dashboard data:', err);
+        setDbStatus('disconnected');
+        setDbError('Error communicating with backend API.');
+        setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [filters, reloadTrigger]);
 
   // Handle Save Transaction (Add or Update)
   const handleSaveTransaction = async (expenseData: Partial<IExpense>) => {
@@ -146,7 +142,7 @@ export default function HomePage() {
     }
 
     setEditingExpense(null);
-    refreshAll();
+    reloadData();
   };
 
   // Handle Delete Transaction
@@ -156,7 +152,7 @@ export default function HomePage() {
     });
     const json = await res.json();
     if (json.success) {
-      refreshAll();
+      reloadData();
     } else {
       alert(json.error || 'Failed to delete transaction');
     }
@@ -175,7 +171,7 @@ export default function HomePage() {
       throw new Error(json.error || 'Failed to save budget');
     }
 
-    fetchBudgets();
+    reloadData();
   };
 
   // Handle Delete Budget
@@ -186,7 +182,7 @@ export default function HomePage() {
       });
       const json = await res.json();
       if (json.success) {
-        fetchBudgets();
+        reloadData();
       }
     }
   };
@@ -198,7 +194,7 @@ export default function HomePage() {
       const res = await fetch('/api/seed', { method: 'POST' });
       const json = await res.json();
       if (json.success) {
-        refreshAll();
+        reloadData();
       } else {
         alert(json.error || 'Failed to seed sample data');
       }
@@ -258,7 +254,10 @@ export default function HomePage() {
               </div>
             </div>
             <button
-              onClick={refreshAll}
+              onClick={() => {
+                setDbStatus('connecting');
+                reloadData();
+              }}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 transition flex-shrink-0"
             >
               <RefreshCw className="h-3.5 w-3.5" />

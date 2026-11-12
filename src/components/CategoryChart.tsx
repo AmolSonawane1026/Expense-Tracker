@@ -40,7 +40,18 @@ export default function CategoryChart({ categories, totalExpense }: CategoryChar
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
 
-  let cumulativeOffset = 0;
+  const slices = categories.map((cat, index) => {
+    const strokeLength = (cat.percentage / 100) * circumference;
+    const strokeDasharray = `${strokeLength} ${circumference - strokeLength}`;
+    const offset = categories
+      .slice(0, index)
+      .reduce((sum, item) => sum + (item.percentage / 100) * circumference, 0);
+    return {
+      ...cat,
+      strokeDasharray,
+      strokeDashoffset: -offset,
+    };
+  });
 
   const currentHovered = categories.find((c) => c.category === activeCategory);
 
@@ -60,12 +71,7 @@ export default function CategoryChart({ categories, totalExpense }: CategoryChar
         {/* Donut graphic */}
         <div className="md:col-span-5 flex flex-col items-center justify-center relative">
           <svg width={size} height={size} className="transform -rotate-90">
-            {categories.map((cat) => {
-              const strokeLength = (cat.percentage / 100) * circumference;
-              const strokeDasharray = `${strokeLength} ${circumference - strokeLength}`;
-              const strokeDashoffset = -cumulativeOffset;
-              cumulativeOffset += strokeLength;
-
+            {slices.map((cat) => {
               const isHovered = activeCategory === cat.category;
 
               return (
@@ -77,8 +83,8 @@ export default function CategoryChart({ categories, totalExpense }: CategoryChar
                   fill="transparent"
                   stroke={cat.color}
                   strokeWidth={isHovered ? strokeWidth + 4 : strokeWidth}
-                  strokeDasharray={strokeDasharray}
-                  strokeDashoffset={strokeDashoffset}
+                  strokeDasharray={cat.strokeDasharray}
+                  strokeDashoffset={cat.strokeDashoffset}
                   className="transition-all duration-300 cursor-pointer"
                   onMouseEnter={() => setActiveCategory(cat.category)}
                   onMouseLeave={() => setActiveCategory(null)}
@@ -152,4 +158,3 @@ export default function CategoryChart({ categories, totalExpense }: CategoryChar
     </div>
   );
 }
-
