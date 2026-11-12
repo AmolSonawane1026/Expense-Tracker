@@ -63,16 +63,15 @@ export default function TransactionList({
   };
 
   const allCategories = [...EXPENSE_CATEGORIES.map((c) => c.name), ...INCOME_CATEGORIES.map((c) => c.name)];
-  // Unique category list
   const uniqueCategories = Array.from(new Set(allCategories));
 
   return (
-    <div className="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-6">
+    <div className="bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 rounded-2xl p-6 shadow-sm">
       {/* Header & Filter Controls */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
         <div>
-          <h3 className="text-base font-semibold text-white">Transactions History</h3>
-          <p className="text-xs text-slate-400">View, search, filter and manage records</p>
+          <h3 className="text-base font-semibold text-slate-900 dark:text-white">Transactions History</h3>
+          <p className="text-xs text-slate-500 dark:text-zinc-400">Search, filter and manage records</p>
         </div>
 
         {/* Filter Toolbar */}
@@ -84,8 +83,8 @@ export default function TransactionList({
               type="text"
               value={search}
               onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Search by title or notes..."
-              className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              placeholder="Search transactions..."
+              className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
             />
           </div>
 
@@ -95,7 +94,7 @@ export default function TransactionList({
             <select
               value={type}
               onChange={(e) => handleTypeChange(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
             >
               <option value="all">All Types</option>
               <option value="expense">Expenses Only</option>
@@ -108,7 +107,7 @@ export default function TransactionList({
             <select
               value={category}
               onChange={(e) => handleCategoryChange(e.target.value)}
-              className="w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
             >
               <option value="all">All Categories</option>
               {uniqueCategories.map((c) => (
@@ -125,7 +124,7 @@ export default function TransactionList({
             <select
               value={sort}
               onChange={(e) => handleSortChange(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
             >
               <option value="date_desc">Newest First</option>
               <option value="date_asc">Oldest First</option>
@@ -138,20 +137,20 @@ export default function TransactionList({
 
       {/* Table / List */}
       {isLoading ? (
-        <div className="py-16 text-center text-xs text-slate-400 animate-pulse">
+        <div className="py-16 text-center text-xs text-slate-500 dark:text-zinc-400 animate-pulse">
           Loading transactions...
         </div>
       ) : transactions.length === 0 ? (
-        <div className="py-12 text-center border border-dashed border-slate-700 rounded-xl">
-          <p className="text-sm font-semibold text-slate-300">No transactions match your filter</p>
-          <p className="text-xs text-slate-400 mt-1">
-            Try adjusting your search query, or click &quot;Add Transaction&quot; to create one.
+        <div className="py-12 text-center border border-dashed border-slate-200 dark:border-zinc-800 rounded-xl">
+          <p className="text-sm font-semibold text-slate-700 dark:text-zinc-300">No transactions match your filter</p>
+          <p className="text-xs text-slate-400 dark:text-zinc-500 mt-1">
+            Try clearing filters or click &quot;Add Transaction&quot; to log a record.
           </p>
         </div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-900/60 border-b border-slate-700/80 text-slate-400 uppercase font-semibold text-[11px] tracking-wider">
+            <thead className="bg-slate-50 dark:bg-zinc-800/60 border-b border-slate-200 dark:border-zinc-800 text-slate-500 dark:text-zinc-400 uppercase font-semibold text-[11px] tracking-wider">
               <tr>
                 <th className="py-3 px-4">Transaction</th>
                 <th className="py-3 px-4">Category</th>
@@ -161,20 +160,20 @@ export default function TransactionList({
                 <th className="py-3 px-4 text-center">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800">
+            <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/60">
               {transactions.map((item) => {
                 const isExpense = item.type === 'expense';
 
                 return (
                   <tr
                     key={item._id}
-                    className="hover:bg-slate-700/30 transition group"
+                    className="hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 transition group"
                   >
                     {/* Title & Notes */}
                     <td className="py-3 px-4">
-                      <div className="font-medium text-white text-sm">{item.title}</div>
+                      <div className="font-semibold text-slate-900 dark:text-zinc-100 text-sm">{item.title}</div>
                       {item.notes && (
-                        <div className="text-[11px] text-slate-400 max-w-xs truncate">
+                        <div className="text-[11px] text-slate-500 dark:text-zinc-400 max-w-xs truncate">
                           {item.notes}
                         </div>
                       )}
@@ -182,23 +181,23 @@ export default function TransactionList({
 
                     {/* Category */}
                     <td className="py-3 px-4">
-                      <span className="inline-block px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-700/60 text-slate-200 border border-slate-600/50">
+                      <span className="inline-block px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 border border-slate-200/60 dark:border-zinc-700/60">
                         {item.category}
                       </span>
                     </td>
 
                     {/* Payment Method */}
                     <td className="py-3 px-4">
-                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 uppercase tracking-wider">
-                        <CreditCard className="h-3 w-3 text-slate-500" />
+                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-zinc-400 uppercase tracking-wider font-medium">
+                        <CreditCard className="h-3 w-3 text-slate-400" />
                         {item.paymentMethod.replace('_', ' ')}
                       </span>
                     </td>
 
                     {/* Date */}
-                    <td className="py-3 px-4 text-slate-300">
+                    <td className="py-3 px-4 text-slate-600 dark:text-zinc-300">
                       <span className="inline-flex items-center gap-1.5">
-                        <Calendar className="h-3 w-3 text-slate-500" />
+                        <Calendar className="h-3 w-3 text-slate-400" />
                         {formatDate(item.date)}
                       </span>
                     </td>
@@ -207,7 +206,9 @@ export default function TransactionList({
                     <td className="py-3 px-4 text-right font-bold text-sm">
                       <span
                         className={
-                          isExpense ? 'text-rose-400' : 'text-emerald-400 font-semibold'
+                          isExpense
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : 'text-emerald-600 dark:text-emerald-400'
                         }
                       >
                         {isExpense ? '-' : '+'}
@@ -220,7 +221,7 @@ export default function TransactionList({
                       <div className="flex items-center justify-center gap-1">
                         <button
                           onClick={() => onEdit(item)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700 transition"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
                           title="Edit transaction"
                         >
                           <Edit2 className="h-3.5 w-3.5" />
@@ -228,7 +229,7 @@ export default function TransactionList({
                         <button
                           onClick={() => handleDeleteClick(item._id)}
                           disabled={deletingId === item._id}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-700 transition disabled:opacity-50"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition disabled:opacity-50"
                           title="Delete transaction"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -245,4 +246,3 @@ export default function TransactionList({
     </div>
   );
 }
-

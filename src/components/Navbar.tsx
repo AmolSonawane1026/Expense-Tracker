@@ -1,10 +1,10 @@
 'use client';
 
 import React from 'react';
-import { Wallet, PlusCircle, Database, Sparkles, Download, PieChart } from 'lucide-react';
+import { Wallet, Plus, Sun, Moon, Download, Sparkles } from 'lucide-react';
+import { useTheme } from '@/context/ThemeContext';
 
 interface NavbarProps {
-  dbStatus: 'connected' | 'connecting' | 'disconnected';
   onAddClick: () => void;
   onBudgetClick: () => void;
   onSeedClick: () => void;
@@ -13,100 +13,78 @@ interface NavbarProps {
 }
 
 export default function Navbar({
-  dbStatus,
   onAddClick,
   onBudgetClick,
   onSeedClick,
   onExportClick,
   isSeeding,
 }: NavbarProps) {
+  const { theme, toggleTheme } = useTheme();
+
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-900/90 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-slate-200/80 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/90 backdrop-blur-md transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         {/* Brand / Logo */}
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-            <Wallet className="h-5 w-5 text-slate-950 stroke-[2.5]" />
+        <div className="flex items-center gap-2.5">
+          <div className="h-9 w-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/20">
+            <Wallet className="h-4.5 w-4.5 stroke-[2.2]" />
           </div>
-          <div>
-            <h1 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
-              ExpenseFlow
-              <span className="text-xs px-2 py-0.5 font-medium rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                Personal
-              </span>
-            </h1>
-            <p className="text-xs text-slate-400 hidden sm:block">Next.js & MongoDB Expense Manager</p>
-          </div>
+          <span className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+            ExpenseFlow
+          </span>
         </div>
 
-        {/* Database status and actions */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          {/* DB Status Badge */}
-          <div
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${
-              dbStatus === 'connected'
-                ? 'bg-emerald-950/60 border-emerald-800/80 text-emerald-300'
-                : dbStatus === 'connecting'
-                ? 'bg-amber-950/60 border-amber-800/80 text-amber-300'
-                : 'bg-rose-950/60 border-rose-800/80 text-rose-300'
-            }`}
-            title={
-              dbStatus === 'connected'
-                ? 'MongoDB Connected'
-                : dbStatus === 'connecting'
-                ? 'Checking MongoDB connection...'
-                : 'MongoDB Disconnected. Check .env.local'
-            }
-          >
-            <Database className="h-3.5 w-3.5" />
-            <span
-              className={`h-2 w-2 rounded-full ${
-                dbStatus === 'connected'
-                  ? 'bg-emerald-400 animate-pulse'
-                  : dbStatus === 'connecting'
-                  ? 'bg-amber-400 animate-ping'
-                  : 'bg-rose-400'
-              }`}
-            />
-            <span className="hidden md:inline capitalize">{dbStatus}</span>
-          </div>
-
-          {/* Seed Demo Button */}
+        {/* Actions */}
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          {/* Quick Demo Data Seed (subtle icon button) */}
           <button
             onClick={onSeedClick}
             disabled={isSeeding}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition shadow-sm disabled:opacity-50"
-            title="Populate sample expenses and budgets"
+            className="p-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition flex items-center gap-1.5 disabled:opacity-50"
+            title="Load sample demo transactions"
           >
-            <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-            <span className="hidden sm:inline">{isSeeding ? 'Seeding...' : 'Demo Data'}</span>
+            <Sparkles className="h-4 w-4 text-amber-500" />
+            <span className="hidden sm:inline">{isSeeding ? 'Loading...' : 'Demo Data'}</span>
           </button>
 
           {/* Export CSV */}
           <button
             onClick={onExportClick}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition shadow-sm"
-            title="Download CSV"
+            className="p-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition flex items-center gap-1.5"
+            title="Export transactions as CSV"
           >
-            <Download className="h-3.5 w-3.5 text-blue-400" />
+            <Download className="h-4 w-4 text-blue-500" />
             <span className="hidden sm:inline">Export</span>
           </button>
 
-          {/* Budget Setup Button */}
+          {/* Set Budgets */}
           <button
             onClick={onBudgetClick}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 transition shadow-sm"
+            className="px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition border border-indigo-200/60 dark:border-indigo-800/40"
           >
-            <PieChart className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Budgets</span>
+            Budgets
           </button>
 
-          {/* Add Transaction Primary CTA */}
+          {/* White / Black Theme Toggle */}
+          <button
+            onClick={toggleTheme}
+            className="p-2 rounded-lg text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
+            title={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} theme`}
+            aria-label="Toggle theme"
+          >
+            {theme === 'light' ? (
+              <Moon className="h-4 w-4 text-slate-700" />
+            ) : (
+              <Sun className="h-4 w-4 text-amber-400" />
+            )}
+          </button>
+
+          {/* Primary Add Transaction Button */}
           <button
             onClick={onAddClick}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md shadow-emerald-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition active:scale-[0.98]"
           >
-            <PlusCircle className="h-4 w-4 stroke-[2.5]" />
+            <Plus className="h-4 w-4 stroke-[2.5]" />
             <span>Add Transaction</span>
           </button>
         </div>
@@ -114,4 +92,3 @@ export default function Navbar({
     </header>
   );
 }
-

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { ThemeProvider } from '@/context/ThemeContext';
 import Navbar from '@/components/Navbar';
 import SummaryCards from '@/components/SummaryCards';
 import CategoryChart from '@/components/CategoryChart';
@@ -11,7 +12,6 @@ import TransactionModal from '@/components/TransactionModal';
 import BudgetModal from '@/components/BudgetModal';
 import { IExpense, IBudget, AnalyticsSummary } from '@/types/expense';
 import { downloadCSV } from '@/lib/utils';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
 
 interface FiltersState {
   search: string;
@@ -27,20 +27,16 @@ async function fetchDashboardData(filters: FiltersState) {
   if (filters.category && filters.category !== 'all') params.set('category', filters.category);
   if (filters.sort) params.set('sort', filters.sort);
 
-  const [healthRes, expRes, analRes, budRes] = await Promise.allSettled([
-    fetch('/api/health').then((r) => r.json()),
+  const [expRes, analRes, budRes] = await Promise.allSettled([
     fetch(`/api/expenses?${params.toString()}`).then((r) => r.json()),
     fetch('/api/analytics').then((r) => r.json()),
     fetch('/api/budgets').then((r) => r.json()),
   ]);
 
-  return { healthRes, expRes, analRes, budRes };
+  return { expRes, analRes, budRes };
 }
 
-export default function HomePage() {
-  const [dbStatus, setDbStatus] = useState<'connected' | 'connecting' | 'disconnected'>('connecting');
-  const [dbError, setDbError] = useState<string | null>(null);
-
+function DashboardContent() {
   // Data states
   const [transactions, setTransactions] = useState<IExpense[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsSummary>({
@@ -79,21 +75,9 @@ export default function HomePage() {
     let active = true;
 
     fetchDashboardData(filters)
-      .then(({ healthRes, expRes, analRes, budRes }) => {
+      .then(({ expRes, analRes, budRes }) => {
         if (!active) return;
         setIsLoading(false);
-
-        if (healthRes.status === 'fulfilled' && healthRes.value?.status === 'connected') {
-          setDbStatus('connected');
-          setDbError(null);
-        } else {
-          setDbStatus('disconnected');
-          const errMsg =
-            healthRes.status === 'fulfilled'
-              ? healthRes.value?.error
-              : 'Database connection failed';
-          setDbError(errMsg || 'Cannot reach database. Verify MONGODB_URI in .env.local');
-        }
 
         if (expRes.status === 'fulfilled' && expRes.value?.success) {
           setTransactions(expRes.value.data || []);
@@ -110,8 +94,6 @@ export default function HomePage() {
       .catch((err) => {
         if (!active) return;
         console.error('Failed to load dashboard data:', err);
-        setDbStatus('disconnected');
-        setDbError('Error communicating with backend API.');
         setIsLoading(false);
       });
 
@@ -226,10 +208,9 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col">
-      {/* Top Navbar */}
+    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 flex flex-col transition-colors">
+      {/* Clean Navbar */}
       <Navbar
-        dbStatus={dbStatus}
         onAddClick={() => {
           setEditingExpense(null);
           setIsTransactionModalOpen(true);
@@ -241,31 +222,6 @@ export default function HomePage() {
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        {/* Offline / DB Connection Notification Banner */}
-        {dbStatus === 'disconnected' && (
-          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
-            <div className="flex items-start sm:items-center gap-3">
-              <AlertTriangle className="h-5 w-5 text-amber-400 flex-shrink-0 mt-0.5 sm:mt-0" />
-              <div>
-                <p className="text-sm font-semibold">MongoDB Connection Required</p>
-                <p className="text-xs text-amber-300/80">
-                  {dbError || 'Please start your MongoDB service or configure MONGODB_URI in .env.local.'}
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={() => {
-                setDbStatus('connecting');
-                reloadData();
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 transition flex-shrink-0"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>Retry Connection</span>
-            </button>
-          </div>
-        )}
-
         {/* Top Summary Metrics */}
         <SummaryCards
           totalBalance={analytics.totalBalance}
@@ -323,11 +279,19 @@ export default function HomePage() {
       />
 
       {/* Footer */}
-      <footer className="border-t border-slate-800/80 py-6 text-center text-xs text-slate-500">
+      <footer className="border-t border-slate-200/80 dark:border-zinc-900 py-6 text-center text-xs text-slate-500 dark:text-zinc-500">
         <div className="max-w-7xl mx-auto px-4">
-          Personal Expense Tracker &bull; Built with Next.js 16, Tailwind CSS, TypeScript &amp; MongoDB
+          ExpenseFlow &bull; Clean Personal Finance &amp; Expense Manager
         </div>
       </footer>
     </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <ThemeProvider>
+      <DashboardContent />
+    </ThemeProvider>
   );
 }

@@ -22,13 +22,13 @@ export default function CategoryChart({ categories, totalExpense }: CategoryChar
 
   if (!categories || categories.length === 0) {
     return (
-      <div className="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-6 flex flex-col items-center justify-center min-h-[300px] text-center">
-        <div className="p-3 bg-slate-700/40 rounded-full mb-3 text-slate-400">
+      <div className="bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 rounded-2xl p-6 flex flex-col items-center justify-center min-h-[300px] text-center shadow-sm">
+        <div className="p-3 bg-slate-100 dark:bg-zinc-800 rounded-full mb-3 text-slate-400">
           <PieIcon className="h-6 w-6" />
         </div>
-        <h4 className="text-sm font-semibold text-slate-300">No Expense Data Yet</h4>
-        <p className="text-xs text-slate-400 mt-1 max-w-xs">
-          Add your first expense or load demo data to view the spending category breakdown.
+        <h4 className="text-sm font-semibold text-slate-800 dark:text-zinc-200">No Expense Data Yet</h4>
+        <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 max-w-xs">
+          Add your first expense or load demo data to view the category breakdown.
         </p>
       </div>
     );
@@ -36,7 +36,7 @@ export default function CategoryChart({ categories, totalExpense }: CategoryChar
 
   // SVG Donut calculation
   const size = 180;
-  const strokeWidth = 24;
+  const strokeWidth = 22;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
 
@@ -56,13 +56,13 @@ export default function CategoryChart({ categories, totalExpense }: CategoryChar
   const currentHovered = categories.find((c) => c.category === activeCategory);
 
   return (
-    <div className="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-6 flex flex-col justify-between">
+    <div className="bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 rounded-2xl p-6 flex flex-col justify-between shadow-sm">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h3 className="text-base font-semibold text-white">Expense by Category</h3>
-          <p className="text-xs text-slate-400">Breakdown of current spending</p>
+          <h3 className="text-base font-semibold text-slate-900 dark:text-white">Expense by Category</h3>
+          <p className="text-xs text-slate-500 dark:text-zinc-400">Current spending distribution</p>
         </div>
-        <span className="text-xs px-2.5 py-1 rounded-full bg-slate-700/60 text-slate-300 font-medium">
+        <span className="text-xs px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 font-medium">
           {categories.length} Categories
         </span>
       </div>
@@ -97,30 +97,30 @@ export default function CategoryChart({ categories, totalExpense }: CategoryChar
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
             {currentHovered ? (
               <>
-                <span className="text-xs font-semibold text-slate-400 max-w-[100px] truncate">
+                <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400 max-w-[100px] truncate">
                   {currentHovered.category}
                 </span>
-                <span className="text-lg font-bold text-white">
+                <span className="text-lg font-bold text-slate-900 dark:text-white">
                   {currentHovered.percentage}%
                 </span>
-                <span className="text-[11px] text-emerald-400 font-medium">
+                <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
                   {formatCurrency(currentHovered.amount)}
                 </span>
               </>
             ) : (
               <>
-                <span className="text-xs text-slate-400 uppercase tracking-wider">Total</span>
-                <span className="text-base font-bold text-white">
+                <span className="text-[11px] text-slate-400 dark:text-zinc-500 uppercase tracking-wider">Total</span>
+                <span className="text-base font-bold text-slate-900 dark:text-white">
                   {formatCurrency(totalExpense)}
                 </span>
-                <span className="text-[10px] text-slate-500">Expenses</span>
+                <span className="text-[10px] text-slate-500 dark:text-zinc-400">Spent</span>
               </>
             )}
           </div>
         </div>
 
         {/* Categories Legend List */}
-        <div className="md:col-span-7 space-y-2 max-h-[220px] overflow-y-auto pr-2">
+        <div className="md:col-span-7 space-y-1.5 max-h-[220px] overflow-y-auto pr-1">
           {categories.map((cat) => {
             const isHovered = activeCategory === cat.category;
 
@@ -131,22 +131,22 @@ export default function CategoryChart({ categories, totalExpense }: CategoryChar
                 onMouseLeave={() => setActiveCategory(null)}
                 className={`flex items-center justify-between p-2 rounded-xl text-xs transition cursor-pointer border ${
                   isHovered
-                    ? 'bg-slate-700/80 border-slate-600 shadow-sm'
-                    : 'bg-slate-800/40 border-transparent hover:bg-slate-700/40'
+                    ? 'bg-slate-50 dark:bg-zinc-800/80 border-slate-300 dark:border-zinc-700 shadow-xs'
+                    : 'bg-white dark:bg-zinc-900 border-transparent hover:bg-slate-50 dark:hover:bg-zinc-800/50'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span
-                    className="h-3 w-3 rounded-full flex-shrink-0"
+                    className="h-2.5 w-2.5 rounded-full flex-shrink-0"
                     style={{ backgroundColor: cat.color }}
                   />
-                  <span className="font-medium text-slate-200 truncate">{cat.category}</span>
+                  <span className="font-medium text-slate-800 dark:text-zinc-200 truncate">{cat.category}</span>
                 </div>
-                <div className="flex items-center gap-3 flex-shrink-0">
-                  <span className="font-semibold text-white">
+                <div className="flex items-center gap-2.5 flex-shrink-0">
+                  <span className="font-semibold text-slate-900 dark:text-white">
                     {formatCurrency(cat.amount)}
                   </span>
-                  <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-700 text-slate-300">
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">
                     {cat.percentage}%
                   </span>
                 </div>
