@@ -1,69 +1,334 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import React, { useState, useEffect, useCallback } from 'react';
+import Navbar from '@/components/Navbar';
+import SummaryCards from '@/components/SummaryCards';
+import CategoryChart from '@/components/CategoryChart';
+import TrendChart from '@/components/TrendChart';
+import BudgetTracker from '@/components/BudgetTracker';
+import TransactionList from '@/components/TransactionList';
+import TransactionModal from '@/components/TransactionModal';
+import BudgetModal from '@/components/BudgetModal';
+import { IExpense, IBudget, AnalyticsSummary } from '@/types/expense';
+import { downloadCSV } from '@/lib/utils';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
+
+export default function HomePage() {
+  const [dbStatus, setDbStatus] = useState<'connected' | 'connecting' | 'disconnected'>('connecting');
+  const [dbError, setDbError] = useState<string | null>(null);
+
+  // Data states
+  const [transactions, setTransactions] = useState<IExpense[]>([]);
+  const [analytics, setAnalytics] = useState<AnalyticsSummary>({
+    totalBalance: 0,
+    totalIncome: 0,
+    totalExpense: 0,
+    savingsRate: 0,
+    transactionCount: 0,
+    categoryBreakdown: [],
+    monthlyTrends: [],
+    paymentDistribution: [],
+  });
+  const [budgets, setBudgets] = useState<IBudget[]>([]);
+
+  // UI & Loading states
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSeeding, setIsSeeding] = useState(false);
+  const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
+  const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<IExpense | null>(null);
+
+  // Filters state
+  const [filters, setFilters] = useState({
+    search: '',
+    type: 'all',
+    category: 'all',
+    sort: 'date_desc',
+  });
+
+  // Check database health
+  const checkHealth = useCallback(async () => {
+    try {
+      const res = await fetch('/api/health');
+      const data = await res.json();
+      if (res.ok && data.status === 'connected') {
+        setDbStatus('connected');
+        setDbError(null);
+      } else {
+        setDbStatus('disconnected');
+        setDbError(data.error || 'Database connection could not be established.');
+      }
+    } catch {
+      setDbStatus('disconnected');
+      setDbError('Cannot reach backend health API. Ensure your local server is running.');
+    }
+  }, []);
+
+  // Fetch transactions with filters
+  const fetchTransactions = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      const params = new URLSearchParams();
+      if (filters.search) params.set('search', filters.search);
+      if (filters.type && filters.type !== 'all') params.set('type', filters.type);
+      if (filters.category && filters.category !== 'all') params.set('category', filters.category);
+      if (filters.sort) params.set('sort', filters.sort);
+
+      const res = await fetch(`/api/expenses?${params.toString()}`);
+      const json = await res.json();
+      if (json.success) {
+        setTransactions(json.data);
+      }
+    } catch (err) {
+      console.error('Failed to load transactions:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [filters]);
+
+  // Fetch analytics
+  const fetchAnalytics = useCallback(async () => {
+    try {
+      const res = await fetch('/api/analytics');
+      const json = await res.json();
+      if (json.success) {
+        setAnalytics(json.data);
+      }
+    } catch (err) {
+      console.error('Failed to load analytics:', err);
+    }
+  }, []);
+
+  // Fetch budgets
+  const fetchBudgets = useCallback(async () => {
+    try {
+      const res = await fetch('/api/budgets');
+      const json = await res.json();
+      if (json.success) {
+        setBudgets(json.data);
+      }
+    } catch (err) {
+      console.error('Failed to load budgets:', err);
+    }
+  }, []);
+
+  // Reload all dashboard data
+  const refreshAll = useCallback(() => {
+    checkHealth();
+    fetchTransactions();
+    fetchAnalytics();
+    fetchBudgets();
+  }, [checkHealth, fetchTransactions, fetchAnalytics, fetchBudgets]);
+
+  useEffect(() => {
+    refreshAll();
+  }, [refreshAll]);
+
+  // Handle Save Transaction (Add or Update)
+  const handleSaveTransaction = async (expenseData: Partial<IExpense>) => {
+    let url = '/api/expenses';
+    let method = 'POST';
+
+    if (editingExpense) {
+      url = `/api/expenses/${editingExpense._id}`;
+      method = 'PUT';
+    }
+
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(expenseData),
+    });
+
+    const json = await res.json();
+    if (!json.success) {
+      throw new Error(json.error || 'Failed to save transaction');
+    }
+
+    setEditingExpense(null);
+    refreshAll();
+  };
+
+  // Handle Delete Transaction
+  const handleDeleteTransaction = async (id: string) => {
+    const res = await fetch(`/api/expenses/${id}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json();
+    if (json.success) {
+      refreshAll();
+    } else {
+      alert(json.error || 'Failed to delete transaction');
+    }
+  };
+
+  // Handle Save Budget
+  const handleSaveBudget = async (category: string, monthlyLimit: number) => {
+    const res = await fetch('/api/budgets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ category, monthlyLimit }),
+    });
+
+    const json = await res.json();
+    if (!json.success) {
+      throw new Error(json.error || 'Failed to save budget');
+    }
+
+    fetchBudgets();
+  };
+
+  // Handle Delete Budget
+  const handleDeleteBudget = async (id: string) => {
+    if (confirm('Are you sure you want to remove this budget goal?')) {
+      const res = await fetch(`/api/budgets?id=${id}`, {
+        method: 'DELETE',
+      });
+      const json = await res.json();
+      if (json.success) {
+        fetchBudgets();
+      }
+    }
+  };
+
+  // Handle Seed Demo Data
+  const handleSeed = async () => {
+    try {
+      setIsSeeding(true);
+      const res = await fetch('/api/seed', { method: 'POST' });
+      const json = await res.json();
+      if (json.success) {
+        refreshAll();
+      } else {
+        alert(json.error || 'Failed to seed sample data');
+      }
+    } catch {
+      alert('Error connecting to backend seed API');
+    } finally {
+      setIsSeeding(false);
+    }
+  };
+
+  // Export transactions to CSV
+  const handleExportCSV = () => {
+    if (transactions.length === 0) {
+      alert('No transactions available to export.');
+      return;
+    }
+
+    const exportRows = transactions.map((t) => ({
+      Title: t.title,
+      Type: t.type,
+      Category: t.category,
+      Amount: t.amount,
+      PaymentMethod: t.paymentMethod,
+      Date: new Date(t.date).toISOString().split('T')[0],
+      Notes: t.notes || '',
+    }));
+
+    downloadCSV(exportRows, `expenses-export-${new Date().toISOString().split('T')[0]}.csv`);
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col">
+      {/* Top Navbar */}
+      <Navbar
+        dbStatus={dbStatus}
+        onAddClick={() => {
+          setEditingExpense(null);
+          setIsTransactionModalOpen(true);
+        }}
+        onBudgetClick={() => setIsBudgetModalOpen(true)}
+        onSeedClick={handleSeed}
+        onExportClick={handleExportCSV}
+        isSeeding={isSeeding}
+      />
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        {/* Offline / DB Connection Notification Banner */}
+        {dbStatus === 'disconnected' && (
+          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
+            <div className="flex items-start sm:items-center gap-3">
+              <AlertTriangle className="h-5 w-5 text-amber-400 flex-shrink-0 mt-0.5 sm:mt-0" />
+              <div>
+                <p className="text-sm font-semibold">MongoDB Connection Required</p>
+                <p className="text-xs text-amber-300/80">
+                  {dbError || 'Please start your MongoDB service or configure MONGODB_URI in .env.local.'}
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={refreshAll}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 transition flex-shrink-0"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Retry Connection</span>
+            </button>
+          </div>
+        )}
+
+        {/* Top Summary Metrics */}
+        <SummaryCards
+          totalBalance={analytics.totalBalance}
+          totalIncome={analytics.totalIncome}
+          totalExpense={analytics.totalExpense}
+          savingsRate={analytics.savingsRate}
+          transactionCount={analytics.transactionCount}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+
+        {/* Analytics Charts (Breakdown & Trends) */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <CategoryChart
+            categories={analytics.categoryBreakdown}
+            totalExpense={analytics.totalExpense}
+          />
+          <TrendChart trends={analytics.monthlyTrends} />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+
+        {/* Category Budgets Tracker */}
+        <BudgetTracker
+          budgets={budgets}
+          onOpenBudgetModal={() => setIsBudgetModalOpen(true)}
+          onDeleteBudget={handleDeleteBudget}
+        />
+
+        {/* Transaction History & Filterable List */}
+        <TransactionList
+          transactions={transactions}
+          isLoading={isLoading}
+          onEdit={(expense) => {
+            setEditingExpense(expense);
+            setIsTransactionModalOpen(true);
+          }}
+          onDelete={handleDeleteTransaction}
+          onFilterChange={(newFilters) => setFilters(newFilters)}
+        />
       </main>
+
+      {/* Add / Edit Transaction Modal */}
+      <TransactionModal
+        isOpen={isTransactionModalOpen}
+        onClose={() => {
+          setIsTransactionModalOpen(false);
+          setEditingExpense(null);
+        }}
+        onSave={handleSaveTransaction}
+        editingExpense={editingExpense}
+      />
+
+      {/* Set Category Budget Modal */}
+      <BudgetModal
+        isOpen={isBudgetModalOpen}
+        onClose={() => setIsBudgetModalOpen(false)}
+        onSave={handleSaveBudget}
+      />
+
+      {/* Footer */}
+      <footer className="border-t border-slate-800/80 py-6 text-center text-xs text-slate-500">
+        <div className="max-w-7xl mx-auto px-4">
+          Personal Expense Tracker &bull; Built with Next.js 16, Tailwind CSS, TypeScript &amp; MongoDB
+        </div>
+      </footer>
     </div>
   );
 }
