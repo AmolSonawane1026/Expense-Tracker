@@ -1,23 +1,30 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Expense from '@/models/Expense';
+import { getAuthUser } from '@/lib/auth';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '@/types/expense';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const authPayload = await getAuthUser(request);
+    if (!authPayload) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized. Please log in.' },
+        { status: 401 }
+      );
+    }
+
     await connectDB();
 
-    const expenses = await Expense.find().lean();
+    const expenses = await Expense.find({ userId: authPayload.userId }).lean();
 
     let totalIncome = 0;
     let totalExpense = 0;
     const categoryMap: Record<string, { amount: number; count: number }> = {};
     const paymentMap: Record<string, number> = {};
 
-    // Grouping by Month (YYYY-MM)
     const monthlyMap: Record<string, { income: number; expense: number }> = {};
 
-    // Prepare last 6 months keys
     const now = new Date();
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
@@ -25,7 +32,6 @@ export async function GET() {
       monthlyMap[key] = { income: 0, expense: 0 };
     }
 
-    // Color map for categories
     const colorMap: Record<string, string> = {};
     EXPENSE_CATEGORIES.forEach((c) => (colorMap[c.name] = c.color));
     INCOME_CATEGORIES.forEach((c) => (colorMap[c.name] = c.color));
@@ -41,18 +47,15 @@ export async function GET() {
       } else {
         totalExpense += amount;
 
-        // Category breakdown (for expenses)
         if (!categoryMap[category]) {
           categoryMap[category] = { amount: 0, count: 0 };
         }
         categoryMap[category].amount += amount;
         categoryMap[category].count += 1;
 
-        // Payment method breakdown
         paymentMap[paymentMethod] = (paymentMap[paymentMethod] || 0) + amount;
       }
 
-      // Monthly aggregation
       const itemDate = new Date(item.date);
       const monthKey = `${itemDate.toLocaleString('default', { month: 'short' })} ${itemDate.getFullYear().toString().slice(-2)}`;
       if (monthlyMap[monthKey]) {
@@ -65,9 +68,11 @@ export async function GET() {
     }
 
     const totalBalance = totalIncome - totalExpense;
-    const savingsRate = totalIncome > 0 ? Math.max(0, Math.round(((totalIncome - totalExpense) / totalIncome) * 100)) : 0;
+    const savingsRate =
+      totalIncome > 0
+        ? Math.max(0, Math.round(((totalIncome - totalExpense) / totalIncome) * 100))
+        : 0;
 
-    // Convert category map to array sorted by amount descending
     const categoryBreakdown = Object.entries(categoryMap)
       .map(([category, data]) => ({
         category,
@@ -78,7 +83,6 @@ export async function GET() {
       }))
       .sort((a, b) => b.amount - a.amount);
 
-    // Monthly trends array
     const monthlyTrends = Object.entries(monthlyMap).map(([month, data]) => ({
       month,
       income: Math.round(data.income),
@@ -86,7 +90,6 @@ export async function GET() {
       net: Math.round(data.income - data.expense),
     }));
 
-    // Payment distribution array
     const paymentDistribution = Object.entries(paymentMap).map(([method, amount]) => ({
       method,
       amount: Math.round(amount),
@@ -117,4 +120,3 @@ export async function GET() {
     );
   }
 }
-

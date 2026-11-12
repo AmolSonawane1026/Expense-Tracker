@@ -1,9 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Expense from '@/models/Expense';
+import { getAuthUser } from '@/lib/auth';
+import { expenseCreateSchema } from '@/lib/validations';
 
 export async function GET(request: NextRequest) {
   try {
+    const authPayload = await getAuthUser(request);
+    if (!authPayload) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized. Please log in.' },
+        { status: 401 }
+      );
+    }
+
     await connectDB();
 
     const searchParams = request.nextUrl.searchParams;
@@ -15,8 +25,11 @@ export async function GET(request: NextRequest) {
     const sort = searchParams.get('sort') || 'date_desc';
     const limit = parseInt(searchParams.get('limit') || '200', 10);
 
+    // Strictly scope query to the authenticated user
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const filter: Record<string, any> = {};
+    const filter: Record<string, any> = {
+      userId: authPayload.userId,
+    };
 
     if (type && type !== 'all') {
       filter.type = type;
@@ -32,7 +45,6 @@ export async function GET(request: NextRequest) {
         filter.date.$gte = new Date(startDate);
       }
       if (endDate) {
-        // Set to end of the day
         const end = new Date(endDate);
         end.setHours(23, 59, 59, 999);
         filter.date.$lte = end;
@@ -46,7 +58,6 @@ export async function GET(request: NextRequest) {
       ];
     }
 
-    // Determine sort
     let sortOptions: Record<string, 1 | -1> = { date: -1 };
     if (sort === 'date_asc') sortOptions = { date: 1 };
     else if (sort === 'date_desc') sortOptions = { date: -1 };
@@ -77,38 +88,36 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    await connectDB();
+    const authPayload = await getAuthUser(request);
+    if (!authPayload) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized. Please log in.' },
+        { status: 401 }
+      );
+    }
 
     const body = await request.json();
-    const { title, amount, type, category, paymentMethod, date, notes } = body;
+    const validated = expenseCreateSchema.safeParse(body);
 
-    if (!title || !amount || !category) {
+    if (!validated.success) {
+      const firstError = validated.error.issues[0]?.message || 'Invalid expense data';
       return NextResponse.json(
-        {
-          success: false,
-          error: 'Title, amount, and category are required fields.',
-        },
+        { success: false, error: firstError },
         { status: 400 }
       );
     }
 
-    const numericAmount = parseFloat(amount);
-    if (isNaN(numericAmount) || numericAmount <= 0) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Amount must be a positive number.',
-        },
-        { status: 400 }
-      );
-    }
+    const { title, amount, type, category, paymentMethod, date, notes } = validated.data;
+
+    await connectDB();
 
     const expense = await Expense.create({
+      userId: authPayload.userId,
       title: title.trim(),
-      amount: numericAmount,
-      type: type || 'expense',
+      amount,
+      type,
       category: category.trim(),
-      paymentMethod: paymentMethod || 'upi',
+      paymentMethod,
       date: date ? new Date(date) : new Date(),
       notes: notes ? notes.trim() : undefined,
     });
@@ -131,4 +140,3 @@ export async function POST(request: NextRequest) {
     );
   }
 }
-

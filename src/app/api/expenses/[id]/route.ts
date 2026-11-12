@@ -2,13 +2,21 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Expense from '@/models/Expense';
 import mongoose from 'mongoose';
+import { getAuthUser } from '@/lib/auth';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await connectDB();
+    const authPayload = await getAuthUser(request);
+    if (!authPayload) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized. Please log in.' },
+        { status: 401 }
+      );
+    }
+
     const { id } = await params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -18,7 +26,12 @@ export async function GET(
       );
     }
 
-    const expense = await Expense.findById(id).lean();
+    await connectDB();
+
+    const expense = await Expense.findOne({
+      _id: id,
+      userId: authPayload.userId,
+    }).lean();
 
     if (!expense) {
       return NextResponse.json(
@@ -45,7 +58,14 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await connectDB();
+    const authPayload = await getAuthUser(request);
+    if (!authPayload) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized. Please log in.' },
+        { status: 401 }
+      );
+    }
+
     const { id } = await params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -76,8 +96,10 @@ export async function PUT(
     if (date !== undefined) updateData.date = new Date(date);
     if (notes !== undefined) updateData.notes = notes.trim();
 
-    const updatedExpense = await Expense.findByIdAndUpdate(
-      id,
+    await connectDB();
+
+    const updatedExpense = await Expense.findOneAndUpdate(
+      { _id: id, userId: authPayload.userId },
       { $set: updateData },
       { new: true, runValidators: true }
     );
@@ -107,7 +129,14 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await connectDB();
+    const authPayload = await getAuthUser(request);
+    if (!authPayload) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized. Please log in.' },
+        { status: 401 }
+      );
+    }
+
     const { id } = await params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -117,7 +146,12 @@ export async function DELETE(
       );
     }
 
-    const deletedExpense = await Expense.findByIdAndDelete(id);
+    await connectDB();
+
+    const deletedExpense = await Expense.findOneAndDelete({
+      _id: id,
+      userId: authPayload.userId,
+    });
 
     if (!deletedExpense) {
       return NextResponse.json(
@@ -142,4 +176,3 @@ export async function DELETE(
     );
   }
 }
-

@@ -1,19 +1,24 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Expense from '@/models/Expense';
 import Budget from '@/models/Budget';
+import { getAuthUser } from '@/lib/auth';
 
-export async function POST() {
+export async function POST(request: NextRequest) {
   try {
+    const authPayload = await getAuthUser(request);
+    if (!authPayload) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized. Please log in.' },
+        { status: 401 }
+      );
+    }
+
     await connectDB();
 
-    // Check if there are already items
-    const count = await Expense.countDocuments();
-    if (count > 0) {
-      // Clear existing sample if requested or return notice
-      await Expense.deleteMany({});
-      await Budget.deleteMany({});
-    }
+    // Clear existing sample for this user
+    await Expense.deleteMany({ userId: authPayload.userId });
+    await Budget.deleteMany({ userId: authPayload.userId });
 
     const now = new Date();
     const daysAgo = (days: number) => {
@@ -25,6 +30,7 @@ export async function POST() {
     const sampleExpenses = [
       // Incomes
       {
+        userId: authPayload.userId,
         title: 'Monthly Software Engineer Salary',
         amount: 85000,
         type: 'income',
@@ -34,6 +40,7 @@ export async function POST() {
         notes: 'Direct deposit company payroll',
       },
       {
+        userId: authPayload.userId,
         title: 'Freelance Web Design Project',
         amount: 22000,
         type: 'income',
@@ -43,6 +50,7 @@ export async function POST() {
         notes: 'Landing page client milestone',
       },
       {
+        userId: authPayload.userId,
         title: 'Mutual Fund Dividend',
         amount: 3400,
         type: 'income',
@@ -54,6 +62,7 @@ export async function POST() {
 
       // Expenses
       {
+        userId: authPayload.userId,
         title: 'Apartment Monthly Rent',
         amount: 24000,
         type: 'expense',
@@ -63,6 +72,7 @@ export async function POST() {
         notes: 'Rent transfer for current month',
       },
       {
+        userId: authPayload.userId,
         title: 'Supermarket Grocery Haul',
         amount: 4850,
         type: 'expense',
@@ -72,6 +82,7 @@ export async function POST() {
         notes: 'Weekly fresh fruits, veggies and dairy',
       },
       {
+        userId: authPayload.userId,
         title: 'Weekend Dinner with Friends',
         amount: 2600,
         type: 'expense',
@@ -81,7 +92,8 @@ export async function POST() {
         notes: 'Italian restaurant downtown',
       },
       {
-        title: 'Electricity & High-speed Internet Bill',
+        userId: authPayload.userId,
+        title: 'Electricity & Internet Bill',
         amount: 3200,
         type: 'expense',
         category: 'Utilities & Bills',
@@ -90,6 +102,7 @@ export async function POST() {
         notes: 'Monthly fiber broadband + electricity bill',
       },
       {
+        userId: authPayload.userId,
         title: 'Fuel Petrol Refill',
         amount: 2500,
         type: 'expense',
@@ -99,7 +112,8 @@ export async function POST() {
         notes: 'Full tank fuel',
       },
       {
-        title: 'Streaming Subscriptions (Netflix, Spotify)',
+        userId: authPayload.userId,
+        title: 'Streaming Subscriptions',
         amount: 1199,
         type: 'expense',
         category: 'Entertainment',
@@ -108,7 +122,8 @@ export async function POST() {
         notes: 'Family auto-renewal',
       },
       {
-        title: 'Pharmacy & Health Vitamins',
+        userId: authPayload.userId,
+        title: 'Pharmacy & Vitamins',
         amount: 1450,
         type: 'expense',
         category: 'Healthcare & Medical',
@@ -117,6 +132,7 @@ export async function POST() {
         notes: 'Supplements & prescription check',
       },
       {
+        userId: authPayload.userId,
         title: 'Online Tech Book & Course',
         amount: 1999,
         type: 'expense',
@@ -126,6 +142,7 @@ export async function POST() {
         notes: 'Cloud architecture masterclass',
       },
       {
+        userId: authPayload.userId,
         title: 'New Running Shoes',
         amount: 4500,
         type: 'expense',
@@ -139,12 +156,12 @@ export async function POST() {
     await Expense.insertMany(sampleExpenses);
 
     const sampleBudgets = [
-      { category: 'Housing & Rent', monthlyLimit: 25000 },
-      { category: 'Food & Dining', monthlyLimit: 8000 },
-      { category: 'Groceries', monthlyLimit: 10000 },
-      { category: 'Transportation', monthlyLimit: 5000 },
-      { category: 'Utilities & Bills', monthlyLimit: 4000 },
-      { category: 'Entertainment', monthlyLimit: 3000 },
+      { userId: authPayload.userId, category: 'Housing & Rent', monthlyLimit: 25000 },
+      { userId: authPayload.userId, category: 'Food & Dining', monthlyLimit: 8000 },
+      { userId: authPayload.userId, category: 'Groceries', monthlyLimit: 10000 },
+      { userId: authPayload.userId, category: 'Transportation', monthlyLimit: 5000 },
+      { userId: authPayload.userId, category: 'Utilities & Bills', monthlyLimit: 4000 },
+      { userId: authPayload.userId, category: 'Entertainment', monthlyLimit: 3000 },
     ];
 
     await Budget.insertMany(sampleBudgets);
@@ -165,4 +182,3 @@ export async function POST() {
     );
   }
 }
-

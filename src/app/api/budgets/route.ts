@@ -3,20 +3,31 @@ import { connectDB } from '@/lib/mongodb';
 import Budget from '@/models/Budget';
 import Expense from '@/models/Expense';
 import mongoose from 'mongoose';
+import { getAuthUser } from '@/lib/auth';
+import { budgetCreateSchema } from '@/lib/validations';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const authPayload = await getAuthUser(request);
+    if (!authPayload) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized. Please log in.' },
+        { status: 401 }
+      );
+    }
+
     await connectDB();
 
-    const budgets = await Budget.find().lean();
+    const budgets = await Budget.find({ userId: authPayload.userId }).lean();
 
     // Calculate current month start and end
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
 
-    // Get expenses in current month
+    // Get expenses in current month scoped to user
     const monthExpenses = await Expense.find({
+      userId: authPayload.userId,
       type: 'expense',
       date: { $gte: startOfMonth, $lte: endOfMonth },
     }).lean();
@@ -54,30 +65,33 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    await connectDB();
+    const authPayload = await getAuthUser(request);
+    if (!authPayload) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized. Please log in.' },
+        { status: 401 }
+      );
+    }
 
     const body = await request.json();
-    const { category, monthlyLimit } = body;
+    const validated = budgetCreateSchema.safeParse(body);
 
-    if (!category || !monthlyLimit) {
+    if (!validated.success) {
+      const firstError = validated.error.issues[0]?.message || 'Invalid budget data';
       return NextResponse.json(
-        { success: false, error: 'Category and monthlyLimit are required' },
+        { success: false, error: firstError },
         { status: 400 }
       );
     }
 
-    const limitNum = parseFloat(monthlyLimit);
-    if (isNaN(limitNum) || limitNum <= 0) {
-      return NextResponse.json(
-        { success: false, error: 'Monthly limit must be greater than zero' },
-        { status: 400 }
-      );
-    }
+    const { category, monthlyLimit } = validated.data;
 
-    // Upsert budget for category
+    await connectDB();
+
+    // Upsert budget for category for this specific user
     const budget = await Budget.findOneAndUpdate(
-      { category: category.trim() },
-      { category: category.trim(), monthlyLimit: limitNum },
+      { userId: authPayload.userId, category: category.trim() },
+      { userId: authPayload.userId, category: category.trim(), monthlyLimit },
       { upsert: true, new: true, runValidators: true }
     );
 
@@ -96,7 +110,14 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    await connectDB();
+    const authPayload = await getAuthUser(request);
+    if (!authPayload) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized. Please log in.' },
+        { status: 401 }
+      );
+    }
+
     const searchParams = request.nextUrl.searchParams;
     const id = searchParams.get('id');
 
@@ -107,7 +128,19 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    await Budget.findByIdAndDelete(id);
+    await connectDB();
+
+    const deleted = await Budget.findOneAndDelete({
+      _id: id,
+      userId: authPayload.userId,
+    });
+
+    if (!deleted) {
+      return NextResponse.json(
+        { success: false, error: 'Budget not found' },
+        { status: 404 }
+      );
+    }
 
     return NextResponse.json({ success: true, message: 'Budget removed' });
   } catch (error) {
@@ -121,4 +154,3 @@ export async function DELETE(request: NextRequest) {
     );
   }
 }
-

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { ThemeProvider } from '@/context/ThemeContext';
+import { AuthProvider } from '@/context/AuthContext';
 import Navbar from '@/components/Navbar';
 import SummaryCards from '@/components/SummaryCards';
 import CategoryChart from '@/components/CategoryChart';
@@ -291,7 +292,9 @@ function DashboardContent() {
 export default function HomePage() {
   return (
     <ThemeProvider>
-      <DashboardContent />
+      <AuthProvider>
+        <DashboardContent />
+      </AuthProvider>
     </ThemeProvider>
   );
 }

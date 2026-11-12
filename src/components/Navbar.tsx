@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
-import { Wallet, Plus, Sun, Moon, Download, Sparkles } from 'lucide-react';
+import { Wallet, Plus, Sun, Moon, Download, Sparkles, LogOut, User as UserIcon } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
+import { useAuth } from '@/context/AuthContext';
 
 interface NavbarProps {
   onAddClick: () => void;
@@ -20,6 +21,7 @@ export default function Navbar({
   isSeeding,
 }: NavbarProps) {
   const { theme, toggleTheme } = useTheme();
+  const { user, logout } = useAuth();
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/80 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/90 backdrop-blur-md transition-colors">
@@ -36,7 +38,7 @@ export default function Navbar({
 
         {/* Actions */}
         <div className="flex items-center gap-2 sm:gap-2.5">
-          {/* Quick Demo Data Seed (subtle icon button) */}
+          {/* Quick Demo Data Seed */}
           <button
             onClick={onSeedClick}
             disabled={isSeeding}
@@ -87,6 +89,26 @@ export default function Navbar({
             <Plus className="h-4 w-4 stroke-[2.5]" />
             <span>Add Transaction</span>
           </button>
+
+          {/* User profile & Logout */}
+          {user && (
+            <div className="flex items-center gap-1.5 pl-1 sm:pl-2 border-l border-slate-200 dark:border-zinc-800">
+              <div
+                className="h-8 w-8 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-xs font-bold text-slate-700 dark:text-zinc-200 border border-slate-200 dark:border-zinc-700"
+                title={`Signed in as ${user.name} (${user.email})`}
+              >
+                {user.name ? user.name.charAt(0).toUpperCase() : <UserIcon className="h-4 w-4" />}
+              </div>
+              <button
+                onClick={logout}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
+                title="Log out"
+                aria-label="Log out"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </header>

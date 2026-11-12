@@ -10,6 +10,7 @@ export type PaymentMethod =
 
 export interface IExpense {
   _id: string;
+  userId?: string;
   title: string;
   amount: number;
   type: TransactionType;
@@ -23,6 +24,7 @@ export interface IExpense {
 
 export interface IBudget {
   _id: string;
+  userId?: string;
   category: string;
   monthlyLimit: number;
   spent?: number;

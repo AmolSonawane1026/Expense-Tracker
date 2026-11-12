@@ -2,6 +2,7 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 import { TransactionType, PaymentMethod } from '@/types/expense';
 
 export interface IExpenseDocument extends Document {
+  userId: mongoose.Types.ObjectId;
   title: string;
   amount: number;
   type: TransactionType;
@@ -15,6 +16,12 @@ export interface IExpenseDocument extends Document {
 
 const ExpenseSchema = new Schema<IExpenseDocument>(
   {
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true,
+    },
     title: {
       type: String,
       required: [true, 'Please provide a title or description'],
@@ -59,13 +66,11 @@ const ExpenseSchema = new Schema<IExpenseDocument>(
   }
 );
 
-// Helpful indexes for fast querying by date and type
-ExpenseSchema.index({ date: -1 });
-ExpenseSchema.index({ type: 1, category: 1 });
-ExpenseSchema.index({ title: 'text', notes: 'text' });
+ExpenseSchema.index({ userId: 1, date: -1 });
+ExpenseSchema.index({ userId: 1, type: 1, category: 1 });
+ExpenseSchema.index({ userId: 1, title: 'text', notes: 'text' });
 
 const Expense: Model<IExpenseDocument> =
   mongoose.models.Expense || mongoose.model<IExpenseDocument>('Expense', ExpenseSchema);
 
 export default Expense;
-
