@@ -82,7 +82,7 @@ export default function BudgetModal({ isOpen, onClose, onSave }: BudgetModalProp
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
-              Monthly Spending Limit ($)
+              Monthly Spending Limit (₹)
             </label>
             <input
               type="text"
