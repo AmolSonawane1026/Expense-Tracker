@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useFormik } from 'formik';
 import {
   IExpense,
   TransactionType,
@@ -9,6 +10,7 @@ import {
   INCOME_CATEGORIES,
   PAYMENT_METHODS,
 } from '@/types/expense';
+import { transactionYupSchema } from '@/lib/yupSchemas';
 import { X, PlusCircle, Check } from 'lucide-react';
 
 interface TransactionModalProps {
@@ -25,68 +27,62 @@ interface FormInnerProps {
 }
 
 function TransactionForm({ editingExpense, onClose, onSave }: FormInnerProps) {
-  const [type, setType] = useState<TransactionType>(editingExpense?.type || 'expense');
-  const [title, setTitle] = useState(editingExpense?.title || '');
-  const [amount, setAmount] = useState(editingExpense ? editingExpense.amount.toString() : '');
-  const [category, setCategory] = useState<string>(
-    editingExpense?.category || (editingExpense?.type === 'income' ? INCOME_CATEGORIES[0].name : EXPENSE_CATEGORIES[0].name)
-  );
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(editingExpense?.paymentMethod || 'upi');
-  const [date, setDate] = useState<string>(() => {
+  const [serverError, setServerError] = useState<string | null>(null);
+
+  const initialDate = (() => {
     if (editingExpense?.date) {
       const d = new Date(editingExpense.date);
       if (!isNaN(d.getTime())) return d.toISOString().split('T')[0];
     }
-    return '';
+    return new Date().toISOString().split('T')[0];
+  })();
+
+  const initialCategory =
+    editingExpense?.category ||
+    (editingExpense?.type === 'income' ? INCOME_CATEGORIES[0].name : EXPENSE_CATEGORIES[0].name);
+
+  const formik = useFormik({
+    initialValues: {
+      type: (editingExpense?.type || 'expense') as TransactionType,
+      title: editingExpense?.title || '',
+      amount: editingExpense ? editingExpense.amount.toString() : '',
+      category: initialCategory,
+      paymentMethod: (editingExpense?.paymentMethod || 'upi') as PaymentMethod,
+      date: initialDate,
+      notes: editingExpense?.notes || '',
+    },
+    validationSchema: transactionYupSchema,
+    onSubmit: async (values, { setSubmitting }) => {
+      setServerError(null);
+      try {
+        await onSave({
+          title: values.title.trim(),
+          amount: parseFloat(values.amount),
+          type: values.type,
+          category: values.category.trim(),
+          paymentMethod: values.paymentMethod,
+          date: new Date(values.date),
+          notes: values.notes.trim() || undefined,
+        });
+        onClose();
+      } catch (err) {
+        setServerError(err instanceof Error ? err.message : 'Failed to save transaction');
+      } finally {
+        setSubmitting(false);
+      }
+    },
   });
-  const [notes, setNotes] = useState(editingExpense?.notes || '');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const handleTypeChange = (newType: TransactionType) => {
-    setType(newType);
+    formik.setFieldValue('type', newType);
     if (newType === 'expense') {
-      setCategory(EXPENSE_CATEGORIES[0].name);
+      formik.setFieldValue('category', EXPENSE_CATEGORIES[0].name);
     } else {
-      setCategory(INCOME_CATEGORIES[0].name);
+      formik.setFieldValue('category', INCOME_CATEGORIES[0].name);
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-
-    if (!title.trim()) {
-      setError('Please provide a title or description.');
-      return;
-    }
-
-    const numAmount = parseFloat(amount);
-    if (isNaN(numAmount) || numAmount <= 0) {
-      setError('Please enter a valid positive amount.');
-      return;
-    }
-
-    try {
-      setIsSubmitting(true);
-      await onSave({
-        title: title.trim(),
-        amount: numAmount,
-        type,
-        category,
-        paymentMethod,
-        date: date ? new Date(date) : new Date(),
-        notes: notes.trim() || undefined,
-      });
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save transaction');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const categories = type === 'expense' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
+  const categories = formik.values.type === 'expense' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
 
   return (
     <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden transition-colors">
@@ -97,18 +93,19 @@ function TransactionForm({ editingExpense, onClose, onSave }: FormInnerProps) {
           {editingExpense ? 'Edit Transaction' : 'Add New Transaction'}
         </h3>
         <button
+          type="button"
           onClick={onClose}
-          className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
+          className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
         >
           <X className="h-5 w-5" />
         </button>
       </div>
 
-      {/* Modal Form */}
-      <form onSubmit={handleSubmit} className="p-6 space-y-4">
-        {error && (
-          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-xs text-rose-600 dark:text-rose-400">
-            {error}
+      {/* Modal Form with Formik + Yup */}
+      <form onSubmit={formik.handleSubmit} noValidate className="p-6 space-y-4">
+        {serverError && (
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-xs text-rose-600 dark:text-rose-400 font-medium">
+            {serverError}
           </div>
         )}
 
@@ -117,8 +114,8 @@ function TransactionForm({ editingExpense, onClose, onSave }: FormInnerProps) {
           <button
             type="button"
             onClick={() => handleTypeChange('expense')}
-            className={`py-2 text-xs font-semibold rounded-lg transition ${
-              type === 'expense'
+            className={`py-2 text-xs font-semibold rounded-lg transition cursor-pointer ${
+              formik.values.type === 'expense'
                 ? 'bg-rose-500 text-white shadow-xs'
                 : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
             }`}
@@ -128,8 +125,8 @@ function TransactionForm({ editingExpense, onClose, onSave }: FormInnerProps) {
           <button
             type="button"
             onClick={() => handleTypeChange('income')}
-            className={`py-2 text-xs font-semibold rounded-lg transition ${
-              type === 'income'
+            className={`py-2 text-xs font-semibold rounded-lg transition cursor-pointer ${
+              formik.values.type === 'income'
                 ? 'bg-emerald-600 text-white shadow-xs'
                 : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
             }`}
@@ -140,23 +137,33 @@ function TransactionForm({ editingExpense, onClose, onSave }: FormInnerProps) {
 
         {/* Title */}
         <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+          <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
             Title / Description
           </label>
           <input
             type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            name="title"
+            value={formik.values.title}
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
             placeholder="e.g. Grocery Shopping, Monthly Salary..."
-            className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition"
-            required
+            className={`w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800 border text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 transition ${
+              formik.touched.title && formik.errors.title
+                ? 'border-rose-500 focus:ring-rose-500/30'
+                : 'border-slate-200 dark:border-zinc-700 focus:ring-emerald-500/30 focus:border-emerald-500'
+            }`}
           />
+          {formik.touched.title && formik.errors.title ? (
+            <p className="mt-1 text-xs text-rose-600 dark:text-rose-400 font-medium">
+              {formik.errors.title}
+            </p>
+          ) : null}
         </div>
 
         {/* Amount & Date */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
               Amount
             </label>
             <div className="relative">
@@ -164,41 +171,62 @@ function TransactionForm({ editingExpense, onClose, onSave }: FormInnerProps) {
                 $
               </span>
               <input
-                type="number"
-                step="0.01"
-                min="0.01"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                type="text"
+                name="amount"
+                value={formik.values.amount}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
                 placeholder="0.00"
-                className="w-full pl-8 pr-3.5 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition"
-                required
+                className={`w-full pl-8 pr-3.5 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800 border text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 transition ${
+                  formik.touched.amount && formik.errors.amount
+                    ? 'border-rose-500 focus:ring-rose-500/30'
+                    : 'border-slate-200 dark:border-zinc-700 focus:ring-emerald-500/30 focus:border-emerald-500'
+                }`}
               />
             </div>
+            {formik.touched.amount && formik.errors.amount ? (
+              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400 font-medium">
+                {formik.errors.amount}
+              </p>
+            ) : null}
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
               Date
             </label>
             <input
               type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition"
+              name="date"
+              value={formik.values.date}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              className={`w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800 border text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition cursor-pointer ${
+                formik.touched.date && formik.errors.date
+                  ? 'border-rose-500 focus:ring-rose-500/30'
+                  : 'border-slate-200 dark:border-zinc-700 focus:ring-emerald-500/30 focus:border-emerald-500'
+              }`}
             />
+            {formik.touched.date && formik.errors.date ? (
+              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400 font-medium">
+                {formik.errors.date}
+              </p>
+            ) : null}
           </div>
         </div>
 
         {/* Category & Payment Method */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
               Category
             </label>
             <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition"
+              name="category"
+              value={formik.values.category}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition cursor-pointer"
             >
               {categories.map((c) => (
                 <option key={c.name} value={c.name}>
@@ -206,16 +234,23 @@ function TransactionForm({ editingExpense, onClose, onSave }: FormInnerProps) {
                 </option>
               ))}
             </select>
+            {formik.touched.category && formik.errors.category ? (
+              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400 font-medium">
+                {formik.errors.category}
+              </p>
+            ) : null}
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
               Payment Method
             </label>
             <select
-              value={paymentMethod}
-              onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition"
+              name="paymentMethod"
+              value={formik.values.paymentMethod}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition cursor-pointer"
             >
               {PAYMENT_METHODS.map((pm) => (
                 <option key={pm.value} value={pm.value}>
@@ -228,16 +263,23 @@ function TransactionForm({ editingExpense, onClose, onSave }: FormInnerProps) {
 
         {/* Notes */}
         <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+          <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
             Notes (Optional)
           </label>
           <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            name="notes"
+            value={formik.values.notes}
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
             rows={2}
-            placeholder="Add extra context or remarks..."
+            placeholder="Add extra remarks..."
             className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition resize-none"
           />
+          {formik.touched.notes && formik.errors.notes ? (
+            <p className="mt-1 text-xs text-rose-600 dark:text-rose-400 font-medium">
+              {formik.errors.notes}
+            </p>
+          ) : null}
         </div>
 
         {/* Actions */}
@@ -245,18 +287,18 @@ function TransactionForm({ editingExpense, onClose, onSave }: FormInnerProps) {
           <button
             type="button"
             onClick={onClose}
-            disabled={isSubmitting}
-            className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
+            disabled={formik.isSubmitting}
+            className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
-            disabled={isSubmitting}
-            className="flex items-center gap-1.5 px-5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-sm disabled:opacity-50"
+            disabled={formik.isSubmitting}
+            className="flex items-center gap-1.5 px-5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-sm disabled:opacity-50 cursor-pointer"
           >
             <Check className="h-4 w-4 stroke-[2.5]" />
-            <span>{isSubmitting ? 'Saving...' : editingExpense ? 'Update' : 'Save'}</span>
+            <span>{formik.isSubmitting ? 'Saving...' : editingExpense ? 'Update' : 'Save'}</span>
           </button>
         </div>
       </form>

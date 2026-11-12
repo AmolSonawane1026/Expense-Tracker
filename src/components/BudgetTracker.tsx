@@ -27,8 +27,9 @@ export default function BudgetTracker({
           <p className="text-xs text-slate-500 dark:text-zinc-400">Track and avoid overspending</p>
         </div>
         <button
+          type="button"
           onClick={onOpenBudgetModal}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 border border-indigo-200/60 dark:border-indigo-800/40 transition"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 border border-indigo-200/60 dark:border-indigo-800/40 transition cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
           <span>Set Budget</span>
@@ -39,8 +40,9 @@ export default function BudgetTracker({
         <div className="text-center py-8 border border-dashed border-slate-200 dark:border-zinc-800 rounded-xl">
           <p className="text-xs text-slate-500 dark:text-zinc-400">No monthly budgets set yet.</p>
           <button
+            type="button"
             onClick={onOpenBudgetModal}
-            className="mt-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+            className="mt-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
           >
             Create your first budget limit
           </button>
@@ -76,8 +78,9 @@ export default function BudgetTracker({
                       {b.category}
                     </span>
                     <button
+                      type="button"
                       onClick={() => onDeleteBudget(b._id)}
-                      className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition"
+                      className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
                       title="Remove budget"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

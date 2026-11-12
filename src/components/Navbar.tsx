@@ -40,9 +40,10 @@ export default function Navbar({
         <div className="flex items-center gap-2 sm:gap-2.5">
           {/* Quick Demo Data Seed */}
           <button
+            type="button"
             onClick={onSeedClick}
             disabled={isSeeding}
-            className="p-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition flex items-center gap-1.5 disabled:opacity-50"
+            className="p-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             title="Load sample demo transactions"
           >
             <Sparkles className="h-4 w-4 text-amber-500" />
@@ -51,8 +52,9 @@ export default function Navbar({
 
           {/* Export CSV */}
           <button
+            type="button"
             onClick={onExportClick}
-            className="p-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition flex items-center gap-1.5"
+            className="p-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition flex items-center gap-1.5 cursor-pointer"
             title="Export transactions as CSV"
           >
             <Download className="h-4 w-4 text-blue-500" />
@@ -61,16 +63,18 @@ export default function Navbar({
 
           {/* Set Budgets */}
           <button
+            type="button"
             onClick={onBudgetClick}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition border border-indigo-200/60 dark:border-indigo-800/40"
+            className="px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition border border-indigo-200/60 dark:border-indigo-800/40 cursor-pointer"
           >
             Budgets
           </button>
 
           {/* White / Black Theme Toggle */}
           <button
+            type="button"
             onClick={toggleTheme}
-            className="p-2 rounded-lg text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
+            className="p-2 rounded-lg text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
             title={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} theme`}
             aria-label="Toggle theme"
           >
@@ -83,8 +87,9 @@ export default function Navbar({
 
           {/* Primary Add Transaction Button */}
           <button
+            type="button"
             onClick={onAddClick}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition active:scale-[0.98]"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition active:scale-[0.98] cursor-pointer"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
             <span>Add Transaction</span>
@@ -100,8 +105,9 @@ export default function Navbar({
                 {user.name ? user.name.charAt(0).toUpperCase() : <UserIcon className="h-4 w-4" />}
               </div>
               <button
+                type="button"
                 onClick={logout}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
                 title="Log out"
                 aria-label="Log out"
               >
