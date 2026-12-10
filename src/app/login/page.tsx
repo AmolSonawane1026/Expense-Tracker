@@ -75,7 +75,7 @@ function LoginForm() {
           <Wallet className="h-5 w-5 stroke-[2]" />
         </div>
         <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-neutral-900 dark:text-neutral-50">
-          Sign in to ExpenseFlow
+          Sign in to RupeeWise
         </h2>
         <p className="mt-1 text-xs sm:text-sm text-neutral-500 dark:text-neutral-400">
           Enter your credentials to access your ledger

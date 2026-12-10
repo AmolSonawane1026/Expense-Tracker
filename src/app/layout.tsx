@@ -3,8 +3,8 @@ import "./globals.css";
 import Providers from "@/components/Providers";
 
 export const metadata: Metadata = {
-  title: "ExpenseFlow | Personal Expense Tracker",
-  description: "Simple, clean, and modern personal finance tracker with real-time analytics.",
+  title: "RupeeWise | Personal Expense & Budget Tracker",
+  description: "RupeeWise — Monthly salary, budget, and personal expense ledger with real-time analytics.",
 };
 
 export default function RootLayout({

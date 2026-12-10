@@ -22,7 +22,11 @@ function useIsMounted() {
   );
 }
 
-export function getSelectStyles(isDark: boolean, hasError?: boolean) {
+export function getSelectStyles(
+  isDark: boolean,
+  hasError?: boolean,
+  size: 'sm' | 'md' = 'sm'
+) {
   return {
     control: (base: Record<string, unknown>, state: { isFocused: boolean }) => ({
       ...base,
@@ -44,10 +48,11 @@ export function getSelectStyles(isDark: boolean, hasError?: boolean) {
           : '0 0 0 2px rgba(24, 24, 27, 0.08)'
         : '0 1px 2px rgba(0, 0, 0, 0.03)',
       borderRadius: '0.5rem',
-      padding: '0 2px',
-      fontSize: '0.8125rem',
+      padding: size === 'md' ? '0 4px' : '0 2px',
+      fontSize: size === 'md' ? '0.875rem' : '0.8125rem',
       cursor: 'pointer',
-      minHeight: '36px',
+      height: size === 'md' ? '42px' : '36px',
+      minHeight: size === 'md' ? '42px' : '36px',
       '&:hover': {
         borderColor: hasError
           ? '#e11d48'
@@ -62,13 +67,15 @@ export function getSelectStyles(isDark: boolean, hasError?: boolean) {
     }),
     valueContainer: (base: Record<string, unknown>) => ({
       ...base,
-      padding: '2px 8px',
+      padding: size === 'md' ? '0 10px' : '0 8px',
+      height: '100%',
       cursor: 'pointer',
     }),
     singleValue: (base: Record<string, unknown>) => ({
       ...base,
       color: isDark ? '#f4f4f5' : '#18181b',
       fontWeight: 500,
+      margin: 0,
     }),
     input: (base: Record<string, unknown>) => ({
       ...base,
@@ -131,6 +138,10 @@ export function getSelectStyles(isDark: boolean, hasError?: boolean) {
     indicatorSeparator: () => ({
       display: 'none',
     }),
+    indicatorsContainer: (base: Record<string, unknown>) => ({
+      ...base,
+      height: size === 'md' ? '40px' : '34px',
+    }),
     dropdownIndicator: (
       base: Record<string, unknown>,
       state: { selectProps: { menuIsOpen?: boolean } }
@@ -138,7 +149,7 @@ export function getSelectStyles(isDark: boolean, hasError?: boolean) {
       ...base,
       color: isDark ? '#71717a' : '#6b7280',
       cursor: 'pointer',
-      padding: '4px 6px',
+      padding: size === 'md' ? '0 8px' : '0 6px',
       transform: state.selectProps.menuIsOpen ? 'rotate(180deg)' : 'none',
       '&:hover': {
         color: isDark ? '#e4e4e7' : '#18181b',
@@ -162,13 +173,14 @@ export interface CustomSelectProps<
   Group extends GroupBase<Option> = GroupBase<Option>
 > extends SelectProps<Option, IsMulti, Group> {
   hasError?: boolean;
+  size?: 'sm' | 'md';
 }
 
 export function CustomSelect<
   Option = OptionType,
   IsMulti extends boolean = false,
   Group extends GroupBase<Option> = GroupBase<Option>
->({ hasError, ...props }: CustomSelectProps<Option, IsMulti, Group>) {
+>({ hasError, size = 'sm', ...props }: CustomSelectProps<Option, IsMulti, Group>) {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const instanceId = useId();
@@ -176,7 +188,9 @@ export function CustomSelect<
 
   if (!isMounted) {
     return (
-      <div className="h-9 w-full rounded-lg bg-white dark:bg-[#181B20] border border-neutral-200 dark:border-[#262A33]" />
+      <div
+        className={`${size === 'md' ? 'h-[42px]' : 'h-9'} w-full rounded-lg bg-white dark:bg-[#181B20] border border-neutral-200 dark:border-[#262A33]`}
+      />
     );
   }
 
@@ -184,7 +198,7 @@ export function CustomSelect<
     <Select
       instanceId={props.id || instanceId}
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      styles={getSelectStyles(isDark, hasError) as any}
+      styles={getSelectStyles(isDark, hasError, size) as any}
       menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
       menuPosition="fixed"
       {...props}
@@ -198,13 +212,14 @@ export interface CustomCreatableSelectProps<
   Group extends GroupBase<Option> = GroupBase<Option>
 > extends CreatableProps<Option, IsMulti, Group> {
   hasError?: boolean;
+  size?: 'sm' | 'md';
 }
 
 export function CustomCreatableSelect<
   Option = OptionType,
   IsMulti extends boolean = false,
   Group extends GroupBase<Option> = GroupBase<Option>
->({ hasError, ...props }: CustomCreatableSelectProps<Option, IsMulti, Group>) {
+>({ hasError, size = 'sm', ...props }: CustomCreatableSelectProps<Option, IsMulti, Group>) {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const instanceId = useId();
@@ -212,7 +227,9 @@ export function CustomCreatableSelect<
 
   if (!isMounted) {
     return (
-      <div className="h-9 w-full rounded-lg bg-white dark:bg-[#181B20] border border-neutral-200 dark:border-[#262A33]" />
+      <div
+        className={`${size === 'md' ? 'h-[42px]' : 'h-9'} w-full rounded-lg bg-white dark:bg-[#181B20] border border-neutral-200 dark:border-[#262A33]`}
+      />
     );
   }
 
@@ -220,7 +237,7 @@ export function CustomCreatableSelect<
     <CreatableSelect
       instanceId={props.id || instanceId}
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      styles={getSelectStyles(isDark, hasError) as any}
+      styles={getSelectStyles(isDark, hasError, size) as any}
       menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
       menuPosition="fixed"
       formatCreateLabel={(inputValue) => `+ Create "${inputValue}"`}

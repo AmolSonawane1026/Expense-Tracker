@@ -36,6 +36,22 @@ export interface IBudget {
   updatedAt?: string | Date;
 }
 
+export interface BudgetSummary {
+  inHandSalary: number;
+  hasCycleSalary: boolean;
+  isUsingDefaultSalary: boolean;
+  salaryCreditDay: number;
+  cycleKey: string;
+  cycleLabel: string;
+  totalBudgetCap: number;
+  totalBudgetSpent: number;
+  totalCapRemaining: number;
+  unbudgetedSpent: number;
+  totalCommitted: number;
+  remainingAfterBudgets: number;
+  salaryAllocationRate: number;
+}
+
 export interface AnalyticsSummary {
   grossSalary: number;
   inHandSalary: number;

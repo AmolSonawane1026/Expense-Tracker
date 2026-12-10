@@ -10,9 +10,11 @@ import TransactionList from '@/components/TransactionList';
 import TransactionModal from '@/components/TransactionModal';
 import BudgetModal from '@/components/BudgetModal';
 import SalaryModal from '@/components/SalaryModal';
+import SummaryDetailModal, { SummaryDetailMode } from '@/components/SummaryDetailModal';
 import { CustomSelect, OptionType } from '@/components/ui/CustomSelect';
-import { IExpense, IBudget, AnalyticsSummary, TransactionStatus } from '@/types/expense';
+import { IExpense, IBudget, BudgetSummary, AnalyticsSummary } from '@/types/expense';
 import { downloadCSV } from '@/lib/utils';
+import { confirmAction, showErrorAlert, showInfoAlert } from '@/lib/alerts';
 import { getCycleForDate, getAvailableSalaryCycles } from '@/lib/salaryCycle';
 import {
   getCachedSelectedCycle,
@@ -22,7 +24,7 @@ import {
   invalidateDataCache,
   SalarySettingsCache,
 } from '@/lib/dashboardCache';
-import { CalendarDays, IndianRupee } from 'lucide-react';
+import { CalendarDays, IndianRupee, RefreshCw } from 'lucide-react';
 
 interface FiltersState {
   search: string;
@@ -81,10 +83,10 @@ async function fetchDashboardData(filters: FiltersState, cycleKey: string) {
   const cycleQuery = cycleParams.toString();
 
   const [expRes, analRes, budRes, salRes] = await Promise.allSettled([
-    fetch(`/api/expenses?${params.toString()}`).then((r) => r.json()),
-    fetch(`/api/analytics?${cycleQuery}`).then((r) => r.json()),
-    fetch(`/api/budgets?${cycleQuery}`).then((r) => r.json()),
-    fetch(`/api/user/salary?${cycleQuery}`).then((r) => r.json()),
+    fetch(`/api/expenses?${params.toString()}`, { cache: 'no-store' }).then((r) => r.json()),
+    fetch(`/api/analytics?${cycleQuery}`, { cache: 'no-store' }).then((r) => r.json()),
+    fetch(`/api/budgets?${cycleQuery}`, { cache: 'no-store' }).then((r) => r.json()),
+    fetch(`/api/user/salary?${cycleQuery}`, { cache: 'no-store' }).then((r) => r.json()),
   ]);
 
   return { expRes, analRes, budRes, salRes };
@@ -119,6 +121,9 @@ function DashboardContent() {
     () => initialSnapshot?.analytics || EMPTY_ANALYTICS
   );
   const [budgets, setBudgets] = useState<IBudget[]>(() => initialSnapshot?.budgets || []);
+  const [budgetSummary, setBudgetSummary] = useState<BudgetSummary | null>(
+    () => initialSnapshot?.budgetSummary || null
+  );
 
   // UI & Loading states
   const [isLoading, setIsLoading] = useState(() => !initialSnapshot);
@@ -127,10 +132,45 @@ function DashboardContent() {
   const [editingBudget, setEditingBudget] = useState<IBudget | null>(null);
   const [isSalaryModalOpen, setIsSalaryModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<IExpense | null>(null);
+  const [preselectedCategory, setPreselectedCategory] = useState<string | undefined>(undefined);
+  const [detailModalMode, setDetailModalMode] = useState<SummaryDetailMode | null>(null);
+  const [detailTransactions, setDetailTransactions] = useState<IExpense[] | null>(null);
+  const [isDetailLoading, setIsDetailLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [reloadTrigger, setReloadTrigger] = useState(0);
 
   const reloadData = () => {
     setReloadTrigger((prev) => prev + 1);
+  };
+
+  const handleRefreshDashboard = () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    invalidateDataCache();
+    reloadData();
+  };
+
+  const handleOpenDetailModal = async (mode: SummaryDetailMode) => {
+    setDetailModalMode(mode);
+    const hasActiveFilters = Boolean(filters.search.trim()) || filters.category !== 'all';
+
+    if (mode === 'paid' && hasActiveFilters) {
+      setIsDetailLoading(true);
+      try {
+        const query = selectedCycle ? `cycleKey=${encodeURIComponent(selectedCycle)}` : '';
+        const res = await fetch(`/api/expenses?${query}`);
+        const json = await res.json();
+        if (json.success) {
+          setDetailTransactions(json.data || []);
+        }
+      } catch {
+        setDetailTransactions(transactions);
+      } finally {
+        setIsDetailLoading(false);
+      }
+    } else {
+      setDetailTransactions(null);
+    }
   };
 
   useEffect(() => {
@@ -141,6 +181,7 @@ function DashboardContent() {
       .then(({ expRes, analRes, budRes, salRes }) => {
         if (!active) return;
         setIsLoading(false);
+        setIsRefreshing(false);
 
         const nextTransactions =
           expRes.status === 'fulfilled' && expRes.value?.success
@@ -154,16 +195,22 @@ function DashboardContent() {
           budRes.status === 'fulfilled' && budRes.value?.success
             ? budRes.value.data || []
             : null;
+        const nextBudgetSummary: BudgetSummary | null =
+          budRes.status === 'fulfilled' && budRes.value?.success && budRes.value?.summary
+            ? budRes.value.summary
+            : null;
 
         let nextSalarySettings: SalarySettingsCache | null = null;
         if (salRes.status === 'fulfilled' && salRes.value?.success) {
           const nextCreditDay = salRes.value.salaryCreditDay || 31;
           nextSalarySettings = {
             monthlySalary: salRes.value.monthlySalary || 0,
+            defaultSalaryEffectiveFrom: salRes.value.defaultSalaryEffectiveFrom || '',
             inHandSalary: salRes.value.inHandSalary || 0,
             hasCycleSalary: Boolean(salRes.value.hasCycleSalary),
             salaryCreditDay: nextCreditDay,
             cycleSalaries: salRes.value.cycleSalaries || {},
+            cycleSalaryEntries: salRes.value.cycleSalaryEntries || [],
           };
           setSalarySettings(nextSalarySettings);
 
@@ -180,6 +227,7 @@ function DashboardContent() {
         if (nextTransactions !== null) setTransactions(nextTransactions);
         if (nextAnalytics !== null) setAnalytics(nextAnalytics);
         if (nextBudgets !== null) setBudgets(nextBudgets);
+        if (nextBudgetSummary !== null) setBudgetSummary(nextBudgetSummary);
 
         if (
           nextTransactions !== null &&
@@ -191,6 +239,7 @@ function DashboardContent() {
             transactions: nextTransactions,
             analytics: nextAnalytics,
             budgets: nextBudgets,
+            budgetSummary: nextBudgetSummary || undefined,
             salarySettings: nextSalarySettings,
           });
         }
@@ -219,6 +268,7 @@ function DashboardContent() {
       setTransactions(snap.transactions);
       setAnalytics(snap.analytics);
       setBudgets(snap.budgets);
+      setBudgetSummary(snap.budgetSummary || null);
       setSalarySettings(snap.salarySettings);
       setIsLoading(false);
     } else {
@@ -262,27 +312,6 @@ function DashboardContent() {
     reloadData();
   };
 
-  // 1-Click Status Toggling on row
-  const handleStatusChange = async (id: string, newStatus: TransactionStatus) => {
-    const res = await fetch(`/api/expenses/${id}/status`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: newStatus }),
-    });
-
-    const json = await res.json();
-    if (!json.success) {
-      alert(json.error || 'Failed to update transaction status');
-      return;
-    }
-
-    setTransactions((prev) =>
-      prev.map((t) => (t._id === id ? { ...t, status: newStatus } : t))
-    );
-    invalidateDataCache();
-    reloadData();
-  };
-
   // Handle Delete Transaction
   const handleDeleteTransaction = async (id: string) => {
     const res = await fetch(`/api/expenses/${id}`, {
@@ -293,7 +322,7 @@ function DashboardContent() {
       invalidateDataCache();
       reloadData();
     } else {
-      alert(json.error || 'Failed to delete transaction');
+      await showErrorAlert('Delete Failed', json.error || 'Failed to delete transaction.');
     }
   };
 
@@ -317,10 +346,12 @@ function DashboardContent() {
 
     setSalarySettings({
       monthlySalary: json.monthlySalary || 0,
+      defaultSalaryEffectiveFrom: json.defaultSalaryEffectiveFrom || '',
       inHandSalary: json.inHandSalary || 0,
       hasCycleSalary: Boolean(json.hasCycleSalary),
       salaryCreditDay: json.salaryCreditDay || 31,
       cycleSalaries: json.cycleSalaries || {},
+      cycleSalaryEntries: json.cycleSalaryEntries || [],
     });
 
     invalidateDataCache();
@@ -356,22 +387,33 @@ function DashboardContent() {
 
   // Handle Delete Budget
   const handleDeleteBudget = async (id: string) => {
-    if (confirm('Are you sure you want to remove this budget goal?')) {
-      const res = await fetch(`/api/budgets?id=${id}`, {
-        method: 'DELETE',
-      });
-      const json = await res.json();
-      if (json.success) {
-        invalidateDataCache();
-        reloadData();
-      }
+    const confirmed = await confirmAction({
+      title: 'Remove Budget Goal?',
+      text: 'This will remove the monthly spending limit for this category.',
+      confirmText: 'Remove',
+      isDanger: true,
+    });
+    if (!confirmed) return;
+
+    const res = await fetch(`/api/budgets?id=${id}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json();
+    if (json.success) {
+      invalidateDataCache();
+      reloadData();
+    } else {
+      await showErrorAlert('Remove Failed', json.error || 'Failed to remove budget.');
     }
   };
 
   // Export transactions to CSV
-  const handleExportCSV = () => {
+  const handleExportCSV = async () => {
     if (transactions.length === 0) {
-      alert('No transactions available to export.');
+      await showInfoAlert(
+        'Nothing to Export',
+        'No transactions are available to export for this cycle.'
+      );
       return;
     }
 
@@ -386,7 +428,7 @@ function DashboardContent() {
       Notes: t.notes || '',
     }));
 
-    downloadCSV(exportRows, `expenses-export-${new Date().toISOString().split('T')[0]}.csv`);
+    downloadCSV(exportRows, `rupeewise-expenses-${new Date().toISOString().split('T')[0]}.csv`);
   };
 
   return (
@@ -463,6 +505,18 @@ function DashboardContent() {
                   : 'Add In-Hand Salary'}
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={handleRefreshDashboard}
+              disabled={isRefreshing}
+              title="Refresh all dashboard data"
+              aria-label="Refresh Dashboard"
+              className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-lg text-xs font-medium bg-white dark:bg-[#14171C] hover:bg-neutral-50 dark:hover:bg-[#1B1F27] text-neutral-800 dark:text-neutral-100 border border-neutral-200 dark:border-[#262A33] shadow-[0_1px_2px_rgba(0,0,0,0.03)] disabled:opacity-60 cursor-pointer shrink-0"
+            >
+              <RefreshCw className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400" />
+              <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+            </button>
           </div>
         </div>
 
@@ -476,12 +530,14 @@ function DashboardContent() {
           cycleLabel={analytics.cycleLabel || selectedCycle}
           totalPaid={analytics.totalPaid || 0}
           totalPending={analytics.totalPending || 0}
-          totalNotes={analytics.totalNotes || 0}
           remainingSalary={analytics.remainingSalary}
+          cashBalance={analytics.totalBalance}
           utilizationRate={analytics.utilizationRate || 0}
           savingsRate={analytics.savingsRate || 0}
           transactionCount={analytics.transactionCount}
           onEditSalary={() => setIsSalaryModalOpen(true)}
+          onOpenPaidDetails={() => handleOpenDetailModal('paid')}
+          onOpenPendingDetails={() => handleOpenDetailModal('pending')}
         />
 
         {/* Analytics Charts (Breakdown & Trends) */}
@@ -498,6 +554,7 @@ function DashboardContent() {
         <BudgetTracker
           isLoading={isLoading}
           budgets={budgets}
+          budgetSummary={budgetSummary}
           onOpenBudgetModal={() => {
             setEditingBudget(null);
             setIsBudgetModalOpen(true);
@@ -521,7 +578,6 @@ function DashboardContent() {
             setIsTransactionModalOpen(true);
           }}
           onDelete={handleDeleteTransaction}
-          onStatusChange={handleStatusChange}
           onFilterChange={handleFilterChange}
         />
       </main>
@@ -532,11 +588,41 @@ function DashboardContent() {
         onClose={() => {
           setIsTransactionModalOpen(false);
           setEditingExpense(null);
+          setPreselectedCategory(undefined);
         }}
         onSave={handleSaveTransaction}
         editingExpense={editingExpense}
+        budgets={budgets}
+        initialCategory={preselectedCategory}
         selectedCycle={selectedCycle}
         salaryCreditDay={salarySettings.salaryCreditDay}
+      />
+
+      {/* Paid Expenses & Pending Budgets Breakdown Modal */}
+      <SummaryDetailModal
+        isOpen={Boolean(detailModalMode)}
+        mode={detailModalMode}
+        onClose={() => {
+          setDetailModalMode(null);
+          setDetailTransactions(null);
+        }}
+        cycleLabel={analytics.cycleLabel || selectedCycle}
+        inHandSalary={analytics.inHandSalary}
+        totalPaid={analytics.totalPaid || 0}
+        totalPending={analytics.totalPending || 0}
+        transactions={detailTransactions ?? transactions}
+        budgets={budgets}
+        isLoadingTransactions={isDetailLoading}
+        onEditExpense={(expense) => {
+          setPreselectedCategory(undefined);
+          setEditingExpense(expense);
+          setIsTransactionModalOpen(true);
+        }}
+        onPayBudget={(category) => {
+          setEditingExpense(null);
+          setPreselectedCategory(category);
+          setIsTransactionModalOpen(true);
+        }}
       />
 
       {/* Set Monthly In-Hand Salary Modal */}
@@ -545,8 +631,10 @@ function DashboardContent() {
         onClose={() => setIsSalaryModalOpen(false)}
         selectedCycle={selectedCycle}
         defaultSalary={salarySettings.monthlySalary}
+        defaultSalaryEffectiveFrom={salarySettings.defaultSalaryEffectiveFrom}
         currentCreditDay={salarySettings.salaryCreditDay}
         cycleSalaries={salarySettings.cycleSalaries}
+        cycleSalaryEntries={salarySettings.cycleSalaryEntries}
         onSaveSalary={handleSaveSalary}
       />
 
@@ -558,13 +646,18 @@ function DashboardContent() {
           setEditingBudget(null);
         }}
         editingBudget={editingBudget}
+        inHandSalary={analytics.inHandSalary}
+        currentTotalBudgetCap={
+          budgetSummary?.totalBudgetCap ??
+          budgets.reduce((sum, b) => sum + (b.monthlyLimit || 0), 0)
+        }
         onSave={handleSaveBudget}
       />
 
       {/* Footer */}
       <footer className="border-t border-neutral-200 dark:border-[#1E222A] py-5 text-center text-xs text-neutral-500 dark:text-neutral-500">
         <div className="max-w-7xl mx-auto px-4">
-          ExpenseFlow &middot; Monthly Expense &amp; Cash-Flow Ledger (INR)
+          RupeeWise &middot; Monthly Expense &amp; Cash-Flow Ledger (INR)
         </div>
       </footer>
     </div>

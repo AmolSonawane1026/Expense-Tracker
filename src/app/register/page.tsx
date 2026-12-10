@@ -78,7 +78,7 @@ function RegisterForm() {
           <Wallet className="h-5 w-5 stroke-[2]" />
         </div>
         <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-neutral-900 dark:text-neutral-50">
-          Create your account
+          Create your RupeeWise account
         </h2>
         <p className="mt-1 text-xs sm:text-sm text-neutral-500 dark:text-neutral-400">
           Start tracking monthly salary, budgets, and expenses

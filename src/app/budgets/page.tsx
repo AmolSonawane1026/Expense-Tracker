@@ -5,9 +5,11 @@ import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import BudgetModal from '@/components/BudgetModal';
 import TransactionModal from '@/components/TransactionModal';
+import SalaryModal from '@/components/SalaryModal';
 import { CustomSelect, OptionType } from '@/components/ui/CustomSelect';
-import { IBudget, IExpense } from '@/types/expense';
+import { BudgetSummary, IBudget, IExpense } from '@/types/expense';
 import { formatCurrency } from '@/lib/utils';
+import { confirmAction, showErrorAlert } from '@/lib/alerts';
 import { getCycleForDate, getAvailableSalaryCycles } from '@/lib/salaryCycle';
 import {
   getCachedSelectedCycle,
@@ -15,6 +17,7 @@ import {
   getBudgetsSnapshot,
   setBudgetsSnapshot,
   invalidateDataCache,
+  SalarySettingsCache,
 } from '@/lib/dashboardCache';
 import {
   ArrowLeft,
@@ -24,8 +27,26 @@ import {
   Edit2,
   Trash2,
   AlertCircle,
+  AlertTriangle,
   Target,
+  Edit3,
 } from 'lucide-react';
+
+const EMPTY_BUDGET_SUMMARY: BudgetSummary = {
+  inHandSalary: 0,
+  hasCycleSalary: false,
+  isUsingDefaultSalary: false,
+  salaryCreditDay: 31,
+  cycleKey: '',
+  cycleLabel: '',
+  totalBudgetCap: 0,
+  totalBudgetSpent: 0,
+  totalCapRemaining: 0,
+  unbudgetedSpent: 0,
+  totalCommitted: 0,
+  remainingAfterBudgets: 0,
+  salaryAllocationRate: 0,
+};
 
 function BudgetsPageContent() {
   const [selectedCycle, setSelectedCycle] = useState<string>(
@@ -33,13 +54,24 @@ function BudgetsPageContent() {
   );
   const initialSnapshot = getBudgetsSnapshot(selectedCycle);
 
-  const [salaryCreditDay, setSalaryCreditDay] = useState<number>(
-    () => initialSnapshot?.salaryCreditDay || 31
+  const [salarySettings, setSalarySettings] = useState<SalarySettingsCache>(
+    () =>
+      initialSnapshot?.salarySettings || {
+        monthlySalary: 0,
+        inHandSalary: 0,
+        hasCycleSalary: false,
+        salaryCreditDay: 31,
+        cycleSalaries: {},
+      }
   );
   const [budgets, setBudgets] = useState<IBudget[]>(() => initialSnapshot?.budgets || []);
+  const [budgetSummary, setBudgetSummary] = useState<BudgetSummary>(
+    () => initialSnapshot?.budgetSummary || EMPTY_BUDGET_SUMMARY
+  );
   const [search, setSearch] = useState('');
   const [isLoading, setIsLoading] = useState(() => !initialSnapshot);
   const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
+  const [isSalaryModalOpen, setIsSalaryModalOpen] = useState(false);
   const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
   const [editingBudget, setEditingBudget] = useState<IBudget | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -65,18 +97,33 @@ function BudgetsPageContent() {
           budRes.status === 'fulfilled' && budRes.value?.success
             ? budRes.value.data || []
             : null;
-        const nextCreditDay =
-          salRes.status === 'fulfilled' && salRes.value?.success
-            ? salRes.value.salaryCreditDay || 31
+        const nextSummary: BudgetSummary | null =
+          budRes.status === 'fulfilled' && budRes.value?.success && budRes.value?.summary
+            ? budRes.value.summary
             : null;
 
-        if (nextBudgets !== null) setBudgets(nextBudgets);
-        if (nextCreditDay !== null) setSalaryCreditDay(nextCreditDay);
+        let nextSalarySettings: SalarySettingsCache | null = null;
+        if (salRes.status === 'fulfilled' && salRes.value?.success) {
+          nextSalarySettings = {
+            monthlySalary: salRes.value.monthlySalary || 0,
+            defaultSalaryEffectiveFrom: salRes.value.defaultSalaryEffectiveFrom || '',
+            inHandSalary: salRes.value.inHandSalary || 0,
+            hasCycleSalary: Boolean(salRes.value.hasCycleSalary),
+            salaryCreditDay: salRes.value.salaryCreditDay || 31,
+            cycleSalaries: salRes.value.cycleSalaries || {},
+            cycleSalaryEntries: salRes.value.cycleSalaryEntries || [],
+          };
+          setSalarySettings(nextSalarySettings);
+        }
 
-        if (nextBudgets !== null && nextCreditDay !== null) {
+        if (nextBudgets !== null) setBudgets(nextBudgets);
+        if (nextSummary !== null) setBudgetSummary(nextSummary);
+
+        if (nextBudgets !== null && nextSalarySettings !== null) {
           setBudgetsSnapshot(selectedCycle, {
             budgets: nextBudgets,
-            salaryCreditDay: nextCreditDay,
+            budgetSummary: nextSummary || undefined,
+            salarySettings: nextSalarySettings,
           });
         }
       })
@@ -92,8 +139,8 @@ function BudgetsPageContent() {
   }, [selectedCycle, reloadTrigger]);
 
   const cycles = useMemo(
-    () => getAvailableSalaryCycles(salaryCreditDay),
-    [salaryCreditDay]
+    () => getAvailableSalaryCycles(salarySettings.salaryCreditDay),
+    [salarySettings.salaryCreditDay]
   );
 
   const handleCycleChange = (cycleKey: string) => {
@@ -101,7 +148,8 @@ function BudgetsPageContent() {
     const snap = getBudgetsSnapshot(cycleKey);
     if (snap) {
       setBudgets(snap.budgets);
-      setSalaryCreditDay(snap.salaryCreditDay);
+      if (snap.budgetSummary) setBudgetSummary(snap.budgetSummary);
+      setSalarySettings(snap.salarySettings);
       setIsLoading(false);
     } else {
       setIsLoading(true);
@@ -141,7 +189,14 @@ function BudgetsPageContent() {
   };
 
   const handleDeleteBudget = async (id: string) => {
-    if (!confirm('Are you sure you want to remove this budget goal?')) return;
+    const confirmed = await confirmAction({
+      title: 'Remove Budget Goal?',
+      text: 'This will remove the monthly spending limit for this category.',
+      confirmText: 'Remove',
+      isDanger: true,
+    });
+    if (!confirmed) return;
+
     try {
       setDeletingId(id);
       const res = await fetch(`/api/budgets?id=${id}`, { method: 'DELETE' });
@@ -150,10 +205,46 @@ function BudgetsPageContent() {
         invalidateDataCache();
         reloadData();
       } else {
-        alert(json.error || 'Failed to remove budget');
+        await showErrorAlert('Remove Failed', json.error || 'Failed to remove budget.');
       }
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleSaveSalary = async (payload: {
+    cycleKey: string;
+    inHandSalary: number;
+    salaryCreditDay: number;
+    applyAsDefault: boolean;
+  }) => {
+    const res = await fetch('/api/user/salary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    const json = await res.json();
+    if (!json.success) {
+      throw new Error(json.error || 'Failed to save in-hand salary');
+    }
+
+    setSalarySettings({
+      monthlySalary: json.monthlySalary || 0,
+      defaultSalaryEffectiveFrom: json.defaultSalaryEffectiveFrom || '',
+      inHandSalary: json.inHandSalary || 0,
+      hasCycleSalary: Boolean(json.hasCycleSalary),
+      salaryCreditDay: json.salaryCreditDay || 31,
+      cycleSalaries: json.cycleSalaries || {},
+      cycleSalaryEntries: json.cycleSalaryEntries || [],
+    });
+
+    invalidateDataCache();
+    if (payload.cycleKey && payload.cycleKey !== selectedCycle) {
+      setCachedSelectedCycle(payload.cycleKey);
+      setSelectedCycle(payload.cycleKey);
+    } else {
+      reloadData();
     }
   };
 
@@ -173,10 +264,35 @@ function BudgetsPageContent() {
     reloadData();
   };
 
-  const totalCap = budgets.reduce((sum, b) => sum + (b.monthlyLimit || 0), 0);
-  const totalSpent = budgets.reduce((sum, b) => sum + (b.spent || 0), 0);
-  const totalRemaining = totalCap - totalSpent;
-  const exceededCount = budgets.filter((b) => (b.percentage || 0) >= 100).length;
+  const inHandSalary = budgetSummary.inHandSalary || salarySettings.inHandSalary || 0;
+  const totalCap =
+    budgetSummary.totalBudgetCap ||
+    budgets.reduce((sum, b) => sum + (b.monthlyLimit || 0), 0);
+  const totalSpent =
+    budgetSummary.totalBudgetSpent ??
+    budgets.reduce((sum, b) => sum + (b.spent || 0), 0);
+  const totalCapRemaining = totalCap - totalSpent;
+  const unbudgetedSpent = budgetSummary.unbudgetedSpent || 0;
+  const totalCommitted = budgetSummary.totalCommitted || totalCap + unbudgetedSpent;
+  const remainingFromSalary =
+    inHandSalary > 0 ? inHandSalary - totalCommitted : 0;
+  const allocationRate =
+    inHandSalary > 0 ? Math.round((totalCommitted / inHandSalary) * 100) : 0;
+  const isOverSalary = inHandSalary > 0 && remainingFromSalary < 0;
+
+  const shortCycleName =
+    (budgetSummary.cycleLabel || '').split(' (')[0] ||
+    (selectedCycle === 'all' ? 'All Cycles' : selectedCycle);
+
+  const allocatedBarPct =
+    inHandSalary > 0 ? Math.min(100, (totalCap / inHandSalary) * 100) : 0;
+  const extraUnbudgetedPct =
+    inHandSalary > 0
+      ? Math.min(
+          Math.max(0, 100 - allocatedBarPct),
+          (Math.max(0, totalCommitted - totalCap) / inHandSalary) * 100
+        )
+      : 0;
 
   return (
     <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0B0C0E] text-neutral-900 dark:text-neutral-100 flex flex-col">
@@ -199,7 +315,7 @@ function BudgetsPageContent() {
               All Monthly Budgets
             </h1>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-              View, edit, and manage all category and custom expense spending limits
+              Plan category caps against your monthly in-hand salary
             </p>
           </div>
 
@@ -251,60 +367,165 @@ function BudgetsPageContent() {
         </div>
 
         {/* Summary KPI Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-            <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
-              Active Budgets
-            </span>
-            <p className="text-xl font-semibold tabular-nums text-neutral-900 dark:text-neutral-50 mt-1.5">
-              {budgets.length}
-            </p>
-            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 tabular-nums">
-              {exceededCount > 0 ? `${exceededCount} over limit` : 'All within limit'}
-            </p>
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {/* 1. Monthly In-Hand Salary */}
+            <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                  In-Hand Salary
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsSalaryModalOpen(true)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium text-neutral-700 dark:text-neutral-200 bg-neutral-100 dark:bg-[#1A1D24] hover:bg-neutral-200/80 dark:hover:bg-[#232730] border border-neutral-200/80 dark:border-[#2A2F3A] cursor-pointer"
+                >
+                  {inHandSalary > 0 ? (
+                    <>
+                      <Edit3 className="h-3 w-3 text-neutral-500 dark:text-neutral-400" />
+                      <span>Edit</span>
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-3 w-3 text-neutral-500 dark:text-neutral-400" />
+                      <span>Add</span>
+                    </>
+                  )}
+                </button>
+              </div>
+              <p className="text-xl font-semibold tabular-nums text-neutral-900 dark:text-neutral-50 mt-1.5">
+                {formatCurrency(inHandSalary)}
+              </p>
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
+                {selectedCycle === 'all'
+                  ? 'Combined across cycles'
+                  : budgetSummary.hasCycleSalary
+                    ? `Set for ${shortCycleName}`
+                    : budgetSummary.isUsingDefaultSalary
+                      ? `Default salary (${shortCycleName})`
+                      : `Not set for ${shortCycleName}`}
+              </p>
+            </div>
+
+            {/* 2. Total Budgeted */}
+            <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                Total Budgeted ({budgets.length})
+              </span>
+              <p className="text-xl font-semibold tabular-nums text-neutral-900 dark:text-neutral-50 mt-1.5">
+                {formatCurrency(totalCap)}
+              </p>
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 tabular-nums">
+                {inHandSalary > 0
+                  ? `${Math.round((totalCap / inHandSalary) * 100)}% of in-hand salary`
+                  : 'Combined monthly cap'}
+              </p>
+            </div>
+
+            {/* 3. Total Spent */}
+            <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                Spent on Budgets
+              </span>
+              <p className="text-xl font-semibold tabular-nums text-neutral-900 dark:text-neutral-50 mt-1.5">
+                {formatCurrency(totalSpent)}
+              </p>
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 tabular-nums">
+                {totalCap > 0
+                  ? `${Math.round((totalSpent / totalCap) * 100)}% used · ${formatCurrency(Math.max(0, totalCapRemaining))} cap left`
+                  : 'No budget caps set'}
+                {unbudgetedSpent > 0 ? ` (+ ${formatCurrency(unbudgetedSpent)} unbudgeted)` : ''}
+              </p>
+            </div>
+
+            {/* 4. Remaining From In-Hand Salary After Budgets */}
+            <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                Remaining Salary
+              </span>
+              <p
+                className={`text-xl font-semibold tabular-nums mt-1.5 ${
+                  inHandSalary <= 0
+                    ? 'text-neutral-900 dark:text-neutral-50'
+                    : isOverSalary
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : 'text-emerald-700 dark:text-emerald-400'
+                }`}
+              >
+                {inHandSalary > 0 ? formatCurrency(remainingFromSalary) : '₹0.00'}
+              </p>
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 tabular-nums">
+                {inHandSalary <= 0
+                  ? 'Add in-hand salary to calculate'
+                  : isOverSalary
+                    ? `Over in-hand by ${formatCurrency(Math.abs(remainingFromSalary))}`
+                    : unbudgetedSpent > 0
+                      ? 'Unallocated after budgets & expenses'
+                      : `Unallocated from ${formatCurrency(inHandSalary)}`}
+              </p>
+            </div>
           </div>
 
-          <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-            <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
-              Total Budget Cap
-            </span>
-            <p className="text-xl font-semibold tabular-nums text-neutral-900 dark:text-neutral-50 mt-1.5">
-              {formatCurrency(totalCap)}
-            </p>
-            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
-              Combined monthly target
-            </p>
-          </div>
+          {/* Salary Allocation Strip */}
+          {inHandSalary > 0 && (
+            <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl px-4 sm:px-5 py-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2 text-xs tabular-nums">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-neutral-600 dark:text-neutral-300">
+                  <span className="font-medium text-neutral-900 dark:text-neutral-100">
+                    Salary Allocation ({shortCycleName})
+                  </span>
+                  <span className="text-neutral-300 dark:text-neutral-700">|</span>
+                  <span>
+                    Committed{' '}
+                    <strong className="font-semibold text-neutral-900 dark:text-white">
+                      {formatCurrency(totalCommitted)}
+                    </strong>{' '}
+                    of{' '}
+                    <strong className="font-semibold text-neutral-900 dark:text-white">
+                      {formatCurrency(inHandSalary)}
+                    </strong>
+                  </span>
+                  {unbudgetedSpent > 0 && (
+                    <span className="text-neutral-400 dark:text-neutral-500">
+                      (Budgets {formatCurrency(totalCap)} + Unbudgeted/Over{' '}
+                      {formatCurrency(Math.max(0, totalCommitted - totalCap))})
+                    </span>
+                  )}
+                </div>
+                <div>
+                  {isOverSalary ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      {allocationRate}% allocated · Over by{' '}
+                      {formatCurrency(Math.abs(remainingFromSalary))}
+                    </span>
+                  ) : (
+                    <span className="text-[11px] font-medium text-neutral-600 dark:text-neutral-300">
+                      {allocationRate}% allocated &middot;{' '}
+                      <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                        {formatCurrency(remainingFromSalary)} unallocated
+                      </span>
+                    </span>
+                  )}
+                </div>
+              </div>
 
-          <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-            <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
-              Total Spent
-            </span>
-            <p className="text-xl font-semibold tabular-nums text-neutral-900 dark:text-neutral-50 mt-1.5">
-              {formatCurrency(totalSpent)}
-            </p>
-            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 tabular-nums">
-              {totalCap > 0 ? `${Math.round((totalSpent / totalCap) * 100)}% of total cap` : 'In selected cycle'}
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-            <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
-              Remaining Budget
-            </span>
-            <p
-              className={`text-xl font-semibold tabular-nums mt-1.5 ${
-                totalRemaining >= 0
-                  ? 'text-emerald-700 dark:text-emerald-400'
-                  : 'text-rose-600 dark:text-rose-400'
-              }`}
-            >
-              {formatCurrency(totalRemaining)}
-            </p>
-            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
-              {totalRemaining >= 0 ? 'Available across caps' : 'Exceeded combined caps'}
-            </p>
-          </div>
+              <div className="w-full h-1.5 rounded-full bg-neutral-100 dark:bg-[#1D2129] overflow-hidden flex">
+                <div
+                  className={`h-full ${isOverSalary ? 'bg-rose-600' : 'bg-emerald-600 dark:bg-emerald-500'}`}
+                  style={{ width: `${allocatedBarPct}%` }}
+                  title={`Budget Caps: ${formatCurrency(totalCap)}`}
+                />
+                {extraUnbudgetedPct > 0 && (
+                  <div
+                    className="h-full bg-amber-500"
+                    style={{ width: `${extraUnbudgetedPct}%` }}
+                    title={`Unbudgeted / Overspent: ${formatCurrency(Math.max(0, totalCommitted - totalCap))}`}
+                  />
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Budgets List Panel */}
@@ -470,7 +691,21 @@ function BudgetsPageContent() {
           setEditingBudget(null);
         }}
         editingBudget={editingBudget}
+        inHandSalary={inHandSalary}
+        currentTotalBudgetCap={totalCap}
         onSave={handleSaveBudget}
+      />
+
+      <SalaryModal
+        isOpen={isSalaryModalOpen}
+        onClose={() => setIsSalaryModalOpen(false)}
+        selectedCycle={selectedCycle}
+        defaultSalary={salarySettings.monthlySalary}
+        defaultSalaryEffectiveFrom={salarySettings.defaultSalaryEffectiveFrom}
+        currentCreditDay={salarySettings.salaryCreditDay}
+        cycleSalaries={salarySettings.cycleSalaries}
+        cycleSalaryEntries={salarySettings.cycleSalaryEntries}
+        onSaveSalary={handleSaveSalary}
       />
 
       <TransactionModal
@@ -478,13 +713,14 @@ function BudgetsPageContent() {
         onClose={() => setIsTransactionModalOpen(false)}
         onSave={handleSaveTransaction}
         editingExpense={null}
+        budgets={budgets}
         selectedCycle={selectedCycle}
-        salaryCreditDay={salaryCreditDay}
+        salaryCreditDay={salarySettings.salaryCreditDay}
       />
 
       <footer className="border-t border-neutral-200 dark:border-[#1E222A] py-5 text-center text-xs text-neutral-500 dark:text-neutral-500">
         <div className="max-w-7xl mx-auto px-4">
-          ExpenseFlow &middot; Monthly Expense &amp; Cash-Flow Ledger (INR)
+          RupeeWise &middot; Monthly Expense &amp; Cash-Flow Ledger (INR)
         </div>
       </footer>
     </div>

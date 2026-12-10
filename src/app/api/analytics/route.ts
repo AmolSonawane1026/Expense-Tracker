@@ -2,10 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Expense from '@/models/Expense';
 import User from '@/models/User';
+import Budget from '@/models/Budget';
 import MonthlySalary from '@/models/MonthlySalary';
 import { getAuthUser } from '@/lib/auth';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, PaymentMethod } from '@/types/expense';
 import { getSalaryCycleRange, getCycleRangeByKey, getCycleForDate } from '@/lib/salaryCycle';
+import { resolveCycleSalary } from '@/lib/salaryResolver';
 
 export async function GET(request: NextRequest) {
   try {
@@ -22,18 +24,17 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const cycleKey = searchParams.get('cycleKey'); // e.g. "2026-12" or "all"
 
-    const [user, salaryDocs] = await Promise.all([
-      User.findById(authPayload.userId).select('monthlySalary salaryCreditDay').lean(),
+    const [user, salaryDocs, budgets] = await Promise.all([
+      User.findById(authPayload.userId)
+        .select('monthlySalary defaultSalaryEffectiveFrom salaryCreditDay')
+        .lean(),
       MonthlySalary.find({ userId: authPayload.userId }).lean(),
+      Budget.find({ userId: authPayload.userId }).lean(),
     ]);
 
     const defaultMonthlySalary = user?.monthlySalary || 0;
+    const defaultSalaryEffectiveFrom = user?.defaultSalaryEffectiveFrom || '';
     const creditDay = user?.salaryCreditDay || 31;
-
-    const salaryByCycle: Record<string, number> = {};
-    for (const doc of salaryDocs) {
-      salaryByCycle[doc.cycleKey] = doc.inHandSalary;
-    }
 
     const cycleRange = getCycleRangeByKey(cycleKey || '', creditDay);
 
@@ -49,10 +50,10 @@ export async function GET(request: NextRequest) {
     let totalIncome = 0;
     let totalExpense = 0;
     let totalPaid = 0;
-    let totalPending = 0;
-    let totalNotes = 0;
+    const totalNotes = 0;
 
     const categoryMap: Record<string, { amount: number; count: number }> = {};
+    const spentByCategoryKey: Record<string, number> = {};
     const paymentMap: Record<string, number> = {};
 
     for (const item of expenses) {
@@ -64,80 +65,53 @@ export async function GET(request: NextRequest) {
 
       if (type === 'income') {
         totalIncome += amount;
-      } else {
-        if (status === 'paid') {
-          totalPaid += amount;
-          totalExpense += amount;
-        } else if (status === 'pending') {
-          totalPending += amount;
-          totalExpense += amount;
-        } else if (status === 'note') {
-          totalNotes += amount;
-        }
+      } else if (status !== 'note') {
+        totalPaid += amount;
+        totalExpense += amount;
 
-        // Only include active outflows (paid + pending) in category & payment breakdown
-        // so percentages align accurately with totalExpense against in-hand salary.
-        if (status !== 'note') {
-          if (!categoryMap[category]) {
-            categoryMap[category] = { amount: 0, count: 0 };
-          }
-          categoryMap[category].amount += amount;
-          categoryMap[category].count += 1;
-
-          paymentMap[paymentMethod] = (paymentMap[paymentMethod] || 0) + amount;
+        if (!categoryMap[category]) {
+          categoryMap[category] = { amount: 0, count: 0 };
         }
+        categoryMap[category].amount += amount;
+        categoryMap[category].count += 1;
+
+        const key = category.trim().toLowerCase();
+        spentByCategoryKey[key] = (spentByCategoryKey[key] || 0) + amount;
+
+        paymentMap[paymentMethod] = (paymentMap[paymentMethod] || 0) + amount;
       }
     }
 
-    // Resolve effective In-Hand Salary for this cycle or lifetime view
-    let hasCycleSalary = false;
-    let isUsingDefaultSalary = false;
-    let configuredSalary = 0;
-    let resolvedCycleKey = cycleKey || getCycleForDate(new Date(), creditDay);
-    let resolvedCycleLabel = 'All Cycles (Lifetime)';
-
-    if (cycleRange) {
-      resolvedCycleKey = cycleRange.cycleKey;
-      resolvedCycleLabel = cycleRange.label;
-      hasCycleSalary = Object.prototype.hasOwnProperty.call(salaryByCycle, cycleRange.cycleKey);
-      if (hasCycleSalary) {
-        configuredSalary = salaryByCycle[cycleRange.cycleKey];
-      } else if (defaultMonthlySalary > 0) {
-        configuredSalary = defaultMonthlySalary;
-        isUsingDefaultSalary = true;
-      }
-    } else if (cycleKey === 'all') {
-      resolvedCycleKey = 'all';
-      if (salaryDocs.length > 0) {
-        hasCycleSalary = true;
-        configuredSalary = salaryDocs.reduce((sum, doc) => sum + doc.inHandSalary, 0);
-      } else if (defaultMonthlySalary > 0) {
-        configuredSalary = defaultMonthlySalary;
-        isUsingDefaultSalary = true;
-      }
-    } else {
-      const fallbackRange = getCycleRangeByKey(resolvedCycleKey, creditDay);
-      if (fallbackRange) {
-        resolvedCycleLabel = fallbackRange.label;
-      }
-      hasCycleSalary = Object.prototype.hasOwnProperty.call(salaryByCycle, resolvedCycleKey);
-      if (hasCycleSalary) {
-        configuredSalary = salaryByCycle[resolvedCycleKey];
-      } else if (defaultMonthlySalary > 0) {
-        configuredSalary = defaultMonthlySalary;
-        isUsingDefaultSalary = true;
-      }
+    // Automatically calculate Pending / Due from remaining unpaid budget limits
+    let totalPending = 0;
+    for (const b of budgets) {
+      const key = (b.category || '').trim().toLowerCase();
+      const spent = spentByCategoryKey[key] || 0;
+      totalPending += Math.max(0, b.monthlyLimit - spent);
     }
 
-    const effectiveSalary =
-      hasCycleSalary || configuredSalary > 0 ? configuredSalary : totalIncome;
-    const remainingSalary = effectiveSalary - totalPaid - totalPending;
-    const totalBalance = effectiveSalary - totalExpense;
+    const {
+      effectiveSalary,
+      hasCycleSalary,
+      isUsingDefaultSalary,
+      resolvedCycleKey,
+      resolvedCycleLabel,
+    } = resolveCycleSalary({
+      cycleKey,
+      creditDay,
+      defaultMonthlySalary,
+      defaultSalaryEffectiveFrom,
+      salaryDocs,
+      totalIncome,
+    });
+    const totalCommitted = totalPaid + totalPending;
+    const remainingSalary = effectiveSalary - totalCommitted;
+    const totalBalance = effectiveSalary - totalPaid;
     const utilizationRate =
-      effectiveSalary > 0 ? Math.round((totalExpense / effectiveSalary) * 100) : 0;
+      effectiveSalary > 0 ? Math.round((totalCommitted / effectiveSalary) * 100) : 0;
     const savingsRate =
       effectiveSalary > 0
-        ? Math.max(0, Math.round(((effectiveSalary - totalExpense) / effectiveSalary) * 100))
+        ? Math.max(0, Math.round(((effectiveSalary - totalCommitted) / effectiveSalary) * 100))
         : 0;
 
     // Color mapping
@@ -204,11 +178,14 @@ export async function GET(request: NextRequest) {
         }
       }
 
-      const cycleSalary = Object.prototype.hasOwnProperty.call(salaryByCycle, cycle.cycleKey)
-        ? salaryByCycle[cycle.cycleKey]
-        : defaultMonthlySalary > 0
-          ? defaultMonthlySalary
-          : incSum;
+      const cycleSalary = resolveCycleSalary({
+        cycleKey: cycle.cycleKey,
+        creditDay,
+        defaultMonthlySalary,
+        defaultSalaryEffectiveFrom,
+        salaryDocs,
+        totalIncome: incSum,
+      }).effectiveSalary;
 
       const [y, m] = cycle.cycleKey.split('-');
       const shortName = `${monthNames[parseInt(m, 10) - 1]} '${y.slice(2)}`;

@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { IExpense, EXPENSE_CATEGORIES, INCOME_CATEGORIES, TransactionStatus } from '@/types/expense';
+import { IExpense, EXPENSE_CATEGORIES } from '@/types/expense';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import { confirmAction } from '@/lib/alerts';
 import { getAvailableSalaryCycles } from '@/lib/salaryCycle';
 import { CustomSelect, OptionType } from '@/components/ui/CustomSelect';
 import {
@@ -12,9 +13,6 @@ import {
   Calendar,
   CreditCard,
   CalendarDays,
-  CheckCircle2,
-  Clock,
-  FileText,
 } from 'lucide-react';
 
 interface TransactionListProps {
@@ -25,7 +23,6 @@ interface TransactionListProps {
   salaryCreditDay?: number;
   onEdit: (expense: IExpense) => void;
   onDelete: (id: string) => Promise<void>;
-  onStatusChange: (id: string, newStatus: TransactionStatus) => Promise<void>;
   onFilterChange: (filters: {
     search: string;
     type: string;
@@ -43,16 +40,12 @@ export default function TransactionList({
   salaryCreditDay = 31,
   onEdit,
   onDelete,
-  onStatusChange,
   onFilterChange,
 }: TransactionListProps) {
   const [search, setSearch] = useState('');
-  const [type, setType] = useState<string>('all');
-  const [status, setStatus] = useState<string>('all');
   const [category, setCategory] = useState<string>('all');
   const [sort, setSort] = useState<string>('date_desc');
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
 
   const cycles = useMemo(() => {
     return getAvailableSalaryCycles(salaryCreditDay);
@@ -60,31 +53,27 @@ export default function TransactionList({
 
   const handleSearchChange = (val: string) => {
     setSearch(val);
-    onFilterChange({ search: val, type, status, category, sort });
-  };
-
-  const handleTypeChange = (val: string) => {
-    setType(val);
-    onFilterChange({ search, type: val, status, category, sort });
-  };
-
-  const handleStatusChange = (val: string) => {
-    setStatus(val);
-    onFilterChange({ search, type, status: val, category, sort });
+    onFilterChange({ search: val, type: 'all', status: 'all', category, sort });
   };
 
   const handleCategoryChange = (val: string) => {
     setCategory(val);
-    onFilterChange({ search, type, status, category: val, sort });
+    onFilterChange({ search, type: 'all', status: 'all', category: val, sort });
   };
 
   const handleSortChange = (val: string) => {
     setSort(val);
-    onFilterChange({ search, type, status, category, sort: val });
+    onFilterChange({ search, type: 'all', status: 'all', category, sort: val });
   };
 
   const handleDeleteClick = async (id: string) => {
-    if (confirm('Are you sure you want to delete this transaction?')) {
+    const confirmed = await confirmAction({
+      title: 'Delete Transaction?',
+      text: 'This transaction will be permanently removed from your ledger.',
+      confirmText: 'Delete',
+      isDanger: true,
+    });
+    if (confirmed) {
       try {
         setDeletingId(id);
         await onDelete(id);
@@ -94,43 +83,16 @@ export default function TransactionList({
     }
   };
 
-  const handleRowStatusChange = async (id: string, newStatus: TransactionStatus) => {
-    try {
-      setUpdatingStatusId(id);
-      await onStatusChange(id, newStatus);
-    } finally {
-      setUpdatingStatusId(null);
-    }
-  };
-
   const allCategories = [
     ...EXPENSE_CATEGORIES.map((c) => c.name),
-    ...INCOME_CATEGORIES.map((c) => c.name),
     ...transactions.map((t) => t.category).filter(Boolean),
   ];
   const uniqueCategories = Array.from(new Set(allCategories));
 
-  const statusCounts = useMemo(() => {
-    return transactions.reduce(
-      (acc, t) => {
-        const s = t.status || 'paid';
-        acc[s] = (acc[s] || 0) + 1;
-        return acc;
-      },
-      { paid: 0, pending: 0, note: 0 } as Record<string, number>
-    );
-  }, [transactions]);
-
-  const statusSelectOptions: OptionType[] = [
-    { value: 'paid', label: 'Paid', color: '#10b981' },
-    { value: 'pending', label: 'Pending', color: '#f59e0b' },
-    { value: 'note', label: 'Note', color: '#64748b' },
-  ];
-
   return (
     <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
       {/* Top Header & Cycle Selector */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-neutral-200 dark:border-[#22262E]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 mb-4 border-b border-neutral-200 dark:border-[#22262E]">
         <div>
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
@@ -180,66 +142,8 @@ export default function TransactionList({
         </div>
       </div>
 
-      {/* Status Quick Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 pt-4 pb-4">
-        <button
-          type="button"
-          onClick={() => handleStatusChange('all')}
-          className={`h-7 px-2.5 rounded-md text-xs font-medium cursor-pointer flex items-center gap-1.5 border ${
-            status === 'all'
-              ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-neutral-100 dark:text-neutral-950 dark:border-neutral-100'
-              : 'bg-neutral-50 dark:bg-[#16191F] text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-[#262A33] hover:bg-neutral-100 dark:hover:bg-[#1E222A]'
-          }`}
-        >
-          <span>All</span>
-          <span className="text-[10px] tabular-nums opacity-75">{transactions.length}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleStatusChange('paid')}
-          className={`h-7 px-2.5 rounded-md text-xs font-medium cursor-pointer flex items-center gap-1.5 border ${
-            status === 'paid'
-              ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-neutral-100 dark:text-neutral-950 dark:border-neutral-100'
-              : 'bg-neutral-50 dark:bg-[#16191F] text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-[#262A33] hover:bg-neutral-100 dark:hover:bg-[#1E222A]'
-          }`}
-        >
-          <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-          <span>Paid</span>
-          <span className="text-[10px] tabular-nums opacity-75">{statusCounts.paid || 0}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleStatusChange('pending')}
-          className={`h-7 px-2.5 rounded-md text-xs font-medium cursor-pointer flex items-center gap-1.5 border ${
-            status === 'pending'
-              ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-neutral-100 dark:text-neutral-950 dark:border-neutral-100'
-              : 'bg-neutral-50 dark:bg-[#16191F] text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-[#262A33] hover:bg-neutral-100 dark:hover:bg-[#1E222A]'
-          }`}
-        >
-          <Clock className="h-3 w-3 text-amber-600 dark:text-amber-400" />
-          <span>Pending</span>
-          <span className="text-[10px] tabular-nums opacity-75">{statusCounts.pending || 0}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleStatusChange('note')}
-          className={`h-7 px-2.5 rounded-md text-xs font-medium cursor-pointer flex items-center gap-1.5 border ${
-            status === 'note'
-              ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-neutral-100 dark:text-neutral-950 dark:border-neutral-100'
-              : 'bg-neutral-50 dark:bg-[#16191F] text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-[#262A33] hover:bg-neutral-100 dark:hover:bg-[#1E222A]'
-          }`}
-        >
-          <FileText className="h-3 w-3 text-neutral-400" />
-          <span>Notes</span>
-          <span className="text-[10px] tabular-nums opacity-75">{statusCounts.note || 0}</span>
-        </button>
-      </div>
-
-      {/* Filter Toolbar (Search, Type, Category, Sort) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mb-5">
+      {/* Filter Toolbar (Search, Category, Sort) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-5">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400" />
           <input
@@ -248,31 +152,6 @@ export default function TransactionList({
             onChange={(e) => handleSearchChange(e.target.value)}
             placeholder="Search title or notes..."
             className="w-full h-9 pl-8 pr-3 rounded-lg bg-white dark:bg-[#181B20] border border-neutral-200 dark:border-[#262A33] text-xs text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-900/10 dark:focus:ring-white/10 focus:border-neutral-400 dark:focus:border-neutral-500"
-          />
-        </div>
-
-        <div>
-          <CustomSelect
-            id="filter-type-select"
-            options={[
-              { value: 'all', label: 'All Types' },
-              { value: 'expense', label: 'Expenses Only' },
-              { value: 'income', label: 'Income Only' },
-            ]}
-            value={
-              type === 'expense'
-                ? { value: 'expense', label: 'Expenses Only' }
-                : type === 'income'
-                  ? { value: 'income', label: 'Income Only' }
-                  : { value: 'all', label: 'All Types' }
-            }
-            onChange={(selected) => {
-              if (selected) {
-                handleTypeChange((selected as OptionType).value);
-              }
-            }}
-            placeholder="Type..."
-            isClearable={false}
           />
         </div>
 
@@ -346,7 +225,6 @@ export default function TransactionList({
           <table className="w-full text-left text-xs">
             <thead className="border-b border-neutral-200 dark:border-[#22262E] text-neutral-500 dark:text-neutral-400 font-medium text-[11px] uppercase tracking-wider">
               <tr>
-                <th className="py-2.5 px-3">Status</th>
                 <th className="py-2.5 px-3">Transaction</th>
                 <th className="py-2.5 px-3">Category</th>
                 <th className="py-2.5 px-3">Payment</th>
@@ -358,46 +236,12 @@ export default function TransactionList({
             <tbody className="divide-y divide-neutral-100 dark:divide-[#1E222A]">
               {transactions.map((item) => {
                 const isExpense = item.type === 'expense';
-                const currentStatus = item.status || 'paid';
-                const isUpdatingThis = updatingStatusId === item._id;
-                const currentStatusOption =
-                  statusSelectOptions.find((o) => o.value === currentStatus) ||
-                  statusSelectOptions[0];
 
                 return (
                   <tr
                     key={item._id}
                     className="hover:bg-neutral-50/80 dark:hover:bg-[#171A21] group"
                   >
-                    {/* 1-Click Status Selector */}
-                    <td className="py-2.5 px-3 min-w-[130px]">
-                      <CustomSelect
-                        id={`status-row-${item._id}`}
-                        isDisabled={isUpdatingThis}
-                        options={statusSelectOptions}
-                        value={currentStatusOption}
-                        formatOptionLabel={(opt) => (
-                          <div className="flex items-center gap-2">
-                            <span
-                              className="h-1.5 w-1.5 rounded-full shrink-0"
-                              style={{ backgroundColor: opt.color || '#71717a' }}
-                            />
-                            <span>{opt.label}</span>
-                          </div>
-                        )}
-                        onChange={(selected) => {
-                          if (selected) {
-                            handleRowStatusChange(
-                              item._id,
-                              (selected as OptionType).value as TransactionStatus
-                            );
-                          }
-                        }}
-                        isClearable={false}
-                        isSearchable={false}
-                      />
-                    </td>
-
                     {/* Title & Notes */}
                     <td className="py-2.5 px-3">
                       <div className="font-medium text-neutral-900 dark:text-neutral-100 text-[13px]">
@@ -438,11 +282,7 @@ export default function TransactionList({
                       <span
                         className={
                           isExpense
-                            ? currentStatus === 'pending'
-                              ? 'text-amber-600 dark:text-amber-400'
-                              : currentStatus === 'note'
-                                ? 'text-neutral-500 dark:text-neutral-400'
-                                : 'text-neutral-900 dark:text-neutral-100'
+                            ? 'text-neutral-900 dark:text-neutral-100'
                             : 'text-emerald-700 dark:text-emerald-400'
                         }
                       >

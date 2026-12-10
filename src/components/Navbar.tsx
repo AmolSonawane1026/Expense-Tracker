@@ -37,10 +37,10 @@ export default function Navbar({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
         {/* Left: Brand Mark + Fixed Route Navigation */}
         <div className="flex items-center gap-3 sm:gap-4">
-          <Link href="/" className="flex items-center shrink-0" title="ExpenseFlow Dashboard">
+          <Link href="/" className="flex items-center shrink-0" title="RupeeWise Dashboard">
             <div
               className="h-8 w-8 rounded-lg bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-950 flex items-center justify-center"
-              aria-label="ExpenseFlow"
+              aria-label="RupeeWise"
             >
               <Wallet className="h-4 w-4 stroke-[2]" />
             </div>

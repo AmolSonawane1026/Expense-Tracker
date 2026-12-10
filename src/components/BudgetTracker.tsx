@@ -2,12 +2,13 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { IBudget } from '@/types/expense';
+import { IBudget, BudgetSummary } from '@/types/expense';
 import { formatCurrency } from '@/lib/utils';
 import { Target, AlertCircle, Plus, Trash2, Edit2, List } from 'lucide-react';
 
 interface BudgetTrackerProps {
   budgets: IBudget[];
+  budgetSummary?: BudgetSummary | null;
   isLoading?: boolean;
   onOpenBudgetModal: () => void;
   onEditBudget: (budget: IBudget) => void;
@@ -16,6 +17,7 @@ interface BudgetTrackerProps {
 
 export default function BudgetTracker({
   budgets,
+  budgetSummary,
   isLoading = false,
   onOpenBudgetModal,
   onEditBudget,
@@ -34,8 +36,26 @@ export default function BudgetTracker({
               </span>
             )}
           </h3>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-            Track spending caps across categories for the selected cycle
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 tabular-nums">
+            {budgetSummary && budgetSummary.inHandSalary > 0 && budgets && budgets.length > 0 ? (
+              <>
+                Budgeted {formatCurrency(budgetSummary.totalBudgetCap)} of{' '}
+                {formatCurrency(budgetSummary.inHandSalary)} &middot;{' '}
+                <span
+                  className={
+                    budgetSummary.remainingAfterBudgets < 0
+                      ? 'text-rose-600 dark:text-rose-400 font-medium'
+                      : 'text-emerald-700 dark:text-emerald-400 font-medium'
+                  }
+                >
+                  {budgetSummary.remainingAfterBudgets < 0
+                    ? `Over by ${formatCurrency(Math.abs(budgetSummary.remainingAfterBudgets))}`
+                    : `${formatCurrency(budgetSummary.remainingAfterBudgets)} unallocated`}
+                </span>
+              </>
+            ) : (
+              'Track spending caps across categories for the selected cycle'
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2">

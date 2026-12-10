@@ -4,19 +4,24 @@ import React, { useState } from 'react';
 import { useFormik } from 'formik';
 import { EXPENSE_CATEGORIES, IBudget } from '@/types/expense';
 import { budgetYupSchema } from '@/lib/yupSchemas';
+import { formatCurrency } from '@/lib/utils';
 import { CustomSelect, OptionType } from '@/components/ui/CustomSelect';
-import { X, Target, Check } from 'lucide-react';
+import { X, Target, Check, AlertTriangle } from 'lucide-react';
 
 interface BudgetModalProps {
   isOpen: boolean;
   onClose: () => void;
   editingBudget?: IBudget | null;
+  inHandSalary?: number;
+  currentTotalBudgetCap?: number;
   onSave: (category: string, monthlyLimit: number, subCategory?: string) => Promise<void>;
 }
 
 interface BudgetFormProps {
   onClose: () => void;
   editingBudget: IBudget | null;
+  inHandSalary: number;
+  currentTotalBudgetCap: number;
   onSave: (category: string, monthlyLimit: number, subCategory?: string) => Promise<void>;
 }
 
@@ -26,7 +31,13 @@ function isStandardCategory(category: string): boolean {
   );
 }
 
-function BudgetForm({ onClose, editingBudget, onSave }: BudgetFormProps) {
+function BudgetForm({
+  onClose,
+  editingBudget,
+  inHandSalary,
+  currentTotalBudgetCap,
+  onSave,
+}: BudgetFormProps) {
   const [serverError, setServerError] = useState<string | null>(null);
 
   const initialCategory = editingBudget?.category || (EXPENSE_CATEGORIES[0].name as string);
@@ -61,6 +72,15 @@ function BudgetForm({ onClose, editingBudget, onSave }: BudgetFormProps) {
     },
   });
 
+  const enteredLimit = parseFloat(formik.values.monthlyLimit);
+  const baseOtherCaps = Math.max(
+    0,
+    currentTotalBudgetCap - (editingBudget ? editingBudget.monthlyLimit : 0)
+  );
+  const projectedTotalCap =
+    baseOtherCaps + (!isNaN(enteredLimit) && enteredLimit > 0 ? enteredLimit : 0);
+  const projectedRemaining = inHandSalary > 0 ? inHandSalary - projectedTotalCap : 0;
+  const availableBeforeThis = inHandSalary > 0 ? inHandSalary - baseOtherCaps : 0;
   const isMiscellaneous =
     formik.values.category.trim().toLowerCase() === 'miscellaneous expense';
 
@@ -234,6 +254,34 @@ function BudgetForm({ onClose, editingBudget, onSave }: BudgetFormProps) {
               {formik.errors.monthlyLimit}
             </p>
           ) : null}
+
+          {inHandSalary > 0 && (
+            <div className="mt-2 p-2.5 rounded-lg bg-neutral-50 dark:bg-[#16191F] border border-neutral-200/80 dark:border-[#232730] text-[11px] tabular-nums space-y-1">
+              <div className="flex items-center justify-between text-neutral-600 dark:text-neutral-300">
+                <span>Available from In-Hand Salary:</span>
+                <strong className="font-semibold text-neutral-900 dark:text-neutral-100">
+                  {formatCurrency(availableBeforeThis)}
+                </strong>
+              </div>
+              {!isNaN(enteredLimit) && enteredLimit > 0 && (
+                <div
+                  className={`flex items-center justify-between ${
+                    projectedRemaining < 0
+                      ? 'text-rose-600 dark:text-rose-400 font-medium'
+                      : 'text-emerald-700 dark:text-emerald-400'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1">
+                    {projectedRemaining < 0 && <AlertTriangle className="h-3 w-3" />}
+                    Remaining after this budget:
+                  </span>
+                  <strong className="font-semibold">
+                    {formatCurrency(projectedRemaining)}
+                  </strong>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-neutral-200 dark:border-[#22262E]">
@@ -269,6 +317,8 @@ export default function BudgetModal({
   isOpen,
   onClose,
   editingBudget = null,
+  inHandSalary = 0,
+  currentTotalBudgetCap = 0,
   onSave,
 }: BudgetModalProps) {
   if (!isOpen) return null;
@@ -279,6 +329,8 @@ export default function BudgetModal({
         key={editingBudget?._id || 'new-budget'}
         onClose={onClose}
         editingBudget={editingBudget}
+        inHandSalary={inHandSalary}
+        currentTotalBudgetCap={currentTotalBudgetCap}
         onSave={onSave}
       />
     </div>

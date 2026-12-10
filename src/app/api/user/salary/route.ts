@@ -5,6 +5,7 @@ import MonthlySalary from '@/models/MonthlySalary';
 import { getAuthUser } from '@/lib/auth';
 import { salaryUpdateSchema } from '@/lib/validations';
 import { getCycleForDate } from '@/lib/salaryCycle';
+import { resolveCycleSalary } from '@/lib/salaryResolver';
 
 export async function GET(request: NextRequest) {
   try {
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
     await connectDB();
 
     const user = await User.findById(authPayload.userId)
-      .select('monthlySalary salaryCreditDay')
+      .select('monthlySalary defaultSalaryEffectiveFrom salaryCreditDay')
       .lean();
     const salaryCreditDay = user?.salaryCreditDay || 31;
     const defaultSalary = user?.monthlySalary || 0;
@@ -31,22 +32,30 @@ export async function GET(request: NextRequest) {
         : getCycleForDate(new Date(), salaryCreditDay);
 
     const salaryDocs = await MonthlySalary.find({ userId: authPayload.userId }).lean();
-    const cycleSalaries: Record<string, number> = {};
-    for (const doc of salaryDocs) {
-      cycleSalaries[doc.cycleKey] = doc.inHandSalary;
-    }
+    const resolved = resolveCycleSalary({
+      cycleKey: activeCycleKey,
+      creditDay: salaryCreditDay,
+      defaultMonthlySalary: defaultSalary,
+      defaultSalaryEffectiveFrom: user?.defaultSalaryEffectiveFrom || '',
+      salaryDocs,
+    });
 
-    const hasCycleSalary = Object.prototype.hasOwnProperty.call(cycleSalaries, activeCycleKey);
-    const inHandSalary = hasCycleSalary ? cycleSalaries[activeCycleKey] : defaultSalary;
+    const cycleSalaryEntries = salaryDocs.map((d) => ({
+      cycleKey: d.cycleKey,
+      inHandSalary: d.inHandSalary,
+      applyToUpcoming: Boolean(d.applyToUpcoming),
+    }));
 
     return NextResponse.json({
       success: true,
       monthlySalary: defaultSalary,
-      inHandSalary,
-      hasCycleSalary,
+      defaultSalaryEffectiveFrom: resolved.defaultSalaryEffectiveFrom,
+      inHandSalary: resolved.configuredSalary,
+      hasCycleSalary: resolved.hasCycleSalary,
       cycleKey: activeCycleKey,
       salaryCreditDay,
-      cycleSalaries,
+      cycleSalaries: resolved.salaryByCycle,
+      cycleSalaryEntries,
     });
   } catch (error) {
     console.error('Error fetching user salary:', error);
@@ -84,25 +93,34 @@ export async function POST(request: NextRequest) {
     await connectDB();
 
     const existingUser = await User.findById(authPayload.userId)
-      .select('monthlySalary salaryCreditDay')
+      .select('monthlySalary defaultSalaryEffectiveFrom salaryCreditDay')
       .lean();
 
     const nextCreditDay = salaryCreditDay ?? existingUser?.salaryCreditDay ?? 31;
+    const validCycleKey =
+      cycleKey && /^\d{4}-\d{2}$/.test(cycleKey) ? cycleKey : undefined;
 
-    if (cycleKey) {
+    if (validCycleKey) {
       await MonthlySalary.findOneAndUpdate(
-        { userId: authPayload.userId, cycleKey },
-        { userId: authPayload.userId, cycleKey, inHandSalary: salaryValue },
+        { userId: authPayload.userId, cycleKey: validCycleKey },
+        {
+          userId: authPayload.userId,
+          cycleKey: validCycleKey,
+          inHandSalary: salaryValue,
+          applyToUpcoming: Boolean(applyAsDefault),
+        },
         { upsert: true, new: true, runValidators: true }
       );
     }
 
-    const userUpdates: Record<string, number> = {
+    const userUpdates: Record<string, string | number> = {
       salaryCreditDay: nextCreditDay,
     };
 
-    if (applyAsDefault || !cycleKey) {
+    if (applyAsDefault || !validCycleKey) {
       userUpdates.monthlySalary = salaryValue;
+      userUpdates.defaultSalaryEffectiveFrom =
+        validCycleKey || getCycleForDate(new Date(), nextCreditDay);
     }
 
     const updatedUser = await User.findByIdAndUpdate(
@@ -110,26 +128,37 @@ export async function POST(request: NextRequest) {
       { $set: userUpdates },
       { new: true }
     )
-      .select('monthlySalary salaryCreditDay')
+      .select('monthlySalary defaultSalaryEffectiveFrom salaryCreditDay')
       .lean();
 
     const salaryDocs = await MonthlySalary.find({ userId: authPayload.userId }).lean();
-    const cycleSalaries: Record<string, number> = {};
-    for (const doc of salaryDocs) {
-      cycleSalaries[doc.cycleKey] = doc.inHandSalary;
-    }
+    const resolved = resolveCycleSalary({
+      cycleKey: validCycleKey || getCycleForDate(new Date(), nextCreditDay),
+      creditDay: updatedUser?.salaryCreditDay || 31,
+      defaultMonthlySalary: updatedUser?.monthlySalary || 0,
+      defaultSalaryEffectiveFrom: updatedUser?.defaultSalaryEffectiveFrom || '',
+      salaryDocs,
+    });
+
+    const cycleSalaryEntries = salaryDocs.map((d) => ({
+      cycleKey: d.cycleKey,
+      inHandSalary: d.inHandSalary,
+      applyToUpcoming: Boolean(d.applyToUpcoming),
+    }));
 
     return NextResponse.json({
       success: true,
-      message: cycleKey
-        ? `In-hand salary updated for cycle ${cycleKey}`
+      message: validCycleKey
+        ? `In-hand salary updated for cycle ${validCycleKey}`
         : 'Salary settings updated',
       monthlySalary: updatedUser?.monthlySalary || 0,
+      defaultSalaryEffectiveFrom: resolved.defaultSalaryEffectiveFrom,
       inHandSalary: salaryValue,
-      hasCycleSalary: Boolean(cycleKey),
-      cycleKey: cycleKey || getCycleForDate(new Date(), nextCreditDay),
+      hasCycleSalary: Boolean(validCycleKey),
+      cycleKey: validCycleKey || getCycleForDate(new Date(), nextCreditDay),
       salaryCreditDay: updatedUser?.salaryCreditDay || 31,
-      cycleSalaries,
+      cycleSalaries: resolved.salaryByCycle,
+      cycleSalaryEntries,
     });
   } catch (error) {
     console.error('Error updating user salary:', error);

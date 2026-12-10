@@ -21,12 +21,14 @@ interface SummaryCardsProps {
   cycleLabel: string;
   totalPaid: number;
   totalPending: number;
-  totalNotes: number;
   remainingSalary: number;
+  cashBalance: number;
   utilizationRate: number;
   savingsRate: number;
   transactionCount: number;
   onEditSalary: () => void;
+  onOpenPaidDetails?: () => void;
+  onOpenPendingDetails?: () => void;
 }
 
 export default function SummaryCards({
@@ -38,12 +40,14 @@ export default function SummaryCards({
   cycleLabel,
   totalPaid,
   totalPending,
-  totalNotes,
   remainingSalary,
+  cashBalance,
   utilizationRate,
   savingsRate,
   transactionCount,
   onEditSalary,
+  onOpenPaidDetails,
+  onOpenPendingDetails,
 }: SummaryCardsProps) {
   const isLifetime = cycleKey === 'all';
   const totalOutflow = totalPaid + totalPending;
@@ -107,7 +111,23 @@ export default function SummaryCards({
         </div>
 
         {/* 2. Paid Expenses Card */}
-        <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div
+          role={onOpenPaidDetails ? 'button' : undefined}
+          tabIndex={onOpenPaidDetails ? 0 : undefined}
+          onClick={onOpenPaidDetails}
+          onKeyDown={(e) => {
+            if (onOpenPaidDetails && (e.key === 'Enter' || e.key === ' ')) {
+              e.preventDefault();
+              onOpenPaidDetails();
+            }
+          }}
+          title={onOpenPaidDetails ? 'Click to view paid expenses breakdown' : undefined}
+          className={`bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ${
+            onOpenPaidDetails
+              ? 'cursor-pointer hover:border-neutral-300 dark:hover:border-[#323845]'
+              : ''
+          }`}
+        >
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
               Paid Expenses
@@ -126,8 +146,24 @@ export default function SummaryCards({
           </div>
         </div>
 
-        {/* 3. Pending Outflows Card */}
-        <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        {/* 3. Auto-Calculated Pending / Due from Unpaid Budgets */}
+        <div
+          role={onOpenPendingDetails ? 'button' : undefined}
+          tabIndex={onOpenPendingDetails ? 0 : undefined}
+          onClick={onOpenPendingDetails}
+          onKeyDown={(e) => {
+            if (onOpenPendingDetails && (e.key === 'Enter' || e.key === ' ')) {
+              e.preventDefault();
+              onOpenPendingDetails();
+            }
+          }}
+          title={onOpenPendingDetails ? 'Click to view pending budgets breakdown' : undefined}
+          className={`bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ${
+            onOpenPendingDetails
+              ? 'cursor-pointer hover:border-neutral-300 dark:hover:border-[#323845]'
+              : ''
+          }`}
+        >
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
               Pending / Due
@@ -139,11 +175,11 @@ export default function SummaryCards({
               {formatCurrency(totalPending)}
             </h3>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
-              {totalNotes > 0
-                ? `+ ${formatCurrency(totalNotes)} projected in notes`
-                : inHandSalary > 0
-                  ? `${Math.round((totalPending / inHandSalary) * 100)}% of in-hand salary`
-                  : 'Planned to pay this cycle'}
+              {totalPending > 0
+                ? inHandSalary > 0
+                  ? `${Math.round((totalPending / inHandSalary) * 100)}% left in unpaid budgets`
+                  : 'Remaining across active budgets'
+                : 'All budgets settled'}
             </p>
           </div>
         </div>
@@ -175,9 +211,11 @@ export default function SummaryCards({
             <p className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
               {isOverspent
                 ? `Over in-hand by ${formatCurrency(Math.abs(remainingSalary))}`
-                : inHandSalary > 0
-                  ? `${savingsRate}% remaining · ${transactionCount} records`
-                  : `${transactionCount} records in cycle`}
+                : totalPending > 0 && inHandSalary > 0
+                  ? `Cash: ${formatCurrency(cashBalance)} · ${transactionCount} records`
+                  : inHandSalary > 0
+                    ? `${savingsRate}% remaining · ${transactionCount} records`
+                    : `${transactionCount} records in cycle`}
             </p>
           </div>
         </div>
@@ -198,8 +236,14 @@ export default function SummaryCards({
               </span>
               <span className="text-neutral-300 dark:text-neutral-700">|</span>
               <span>
-                Used <strong className="font-semibold text-neutral-900 dark:text-white">{formatCurrency(totalOutflow)}</strong> of{' '}
-                <strong className="font-semibold text-neutral-900 dark:text-white">{formatCurrency(inHandSalary)}</strong>
+                Committed{' '}
+                <strong className="font-semibold text-neutral-900 dark:text-white">
+                  {formatCurrency(totalOutflow)}
+                </strong>{' '}
+                of{' '}
+                <strong className="font-semibold text-neutral-900 dark:text-white">
+                  {formatCurrency(inHandSalary)}
+                </strong>
               </span>
               <span className="text-neutral-400 dark:text-neutral-500">
                 (Paid {formatCurrency(totalPaid)} · Pending {formatCurrency(totalPending)})
@@ -213,7 +257,7 @@ export default function SummaryCards({
                 </span>
               ) : (
                 <span className="text-[11px] font-medium text-neutral-600 dark:text-neutral-300">
-                  {utilizationRate}% used ·{' '}
+                  {utilizationRate}% committed ·{' '}
                   <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
                     {formatCurrency(remainingSalary)} left
                   </span>
@@ -232,7 +276,7 @@ export default function SummaryCards({
               <div
                 className="h-full bg-amber-500"
                 style={{ width: `${pendingPct}%` }}
-                title={`Pending: ${formatCurrency(totalPending)}`}
+                title={`Pending Budgets: ${formatCurrency(totalPending)}`}
               />
             )}
           </div>

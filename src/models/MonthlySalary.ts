@@ -4,6 +4,7 @@ export interface IMonthlySalaryDocument extends Document {
   userId: mongoose.Types.ObjectId;
   cycleKey: string; // e.g. "2026-12"
   inHandSalary: number;
+  applyToUpcoming?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -26,6 +27,10 @@ const MonthlySalarySchema = new Schema<IMonthlySalaryDocument>(
       type: Number,
       required: [true, 'In-hand salary is required'],
       min: [0, 'In-hand salary cannot be negative'],
+    },
+    applyToUpcoming: {
+      type: Boolean,
+      default: false,
     },
   },
   {

@@ -1,4 +1,4 @@
-# 💰 Personal Expense Tracker (ExpenseFlow)
+# RupeeWise — Personal Expense & Budget Tracker
 
 A full-stack Personal Expense & Finance Tracker built with **Next.js (App Router)**, **Tailwind CSS**, **TypeScript**, and **MongoDB (Mongoose)**. It features unified frontend views and backend REST API route handlers.
 

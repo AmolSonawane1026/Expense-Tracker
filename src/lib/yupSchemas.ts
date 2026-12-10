@@ -30,9 +30,8 @@ export const registerYupSchema = Yup.object().shape({
 export const transactionYupSchema = Yup.object().shape({
   title: Yup.string()
     .trim()
-    .min(1, 'Title is required')
     .max(120, 'Title cannot exceed 120 characters')
-    .required('Title is required'),
+    .optional(),
   amount: Yup.number()
     .typeError('Amount must be a number')
     .positive('Amount must be greater than zero')

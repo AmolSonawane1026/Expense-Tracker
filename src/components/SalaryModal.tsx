@@ -4,6 +4,11 @@ import React, { useState, useMemo } from 'react';
 import { useFormik } from 'formik';
 import { salaryYupSchema } from '@/lib/yupSchemas';
 import { getAvailableSalaryCycles, getCycleForDate } from '@/lib/salaryCycle';
+import {
+  resolveEffectiveFromCycle,
+  resolveForwardDefaultForCycle,
+  type SalaryCycleEntry,
+} from '@/lib/salaryResolver';
 import { CustomSelect, OptionType } from '@/components/ui/CustomSelect';
 import { X, Check, IndianRupee, CalendarDays } from 'lucide-react';
 
@@ -12,8 +17,10 @@ interface SalaryModalProps {
   onClose: () => void;
   selectedCycle: string;
   defaultSalary: number;
+  defaultSalaryEffectiveFrom?: string;
   currentCreditDay: number;
   cycleSalaries: Record<string, number>;
+  cycleSalaryEntries?: SalaryCycleEntry[];
   onSaveSalary: (payload: {
     cycleKey: string;
     inHandSalary: number;
@@ -26,8 +33,10 @@ interface SalaryFormProps {
   onClose: () => void;
   initialCycleKey: string;
   defaultSalary: number;
+  defaultSalaryEffectiveFrom: string;
   currentCreditDay: number;
   cycleSalaries: Record<string, number>;
+  cycleSalaryEntries: SalaryCycleEntry[];
   onSaveSalary: SalaryModalProps['onSaveSalary'];
 }
 
@@ -56,18 +65,51 @@ function SalaryForm({
   onClose,
   initialCycleKey,
   defaultSalary,
+  defaultSalaryEffectiveFrom,
   currentCreditDay,
   cycleSalaries,
+  cycleSalaryEntries,
   onSaveSalary,
 }: SalaryFormProps) {
   const [serverError, setServerError] = useState<string | null>(null);
 
-  const initialAmount = useMemo(() => {
-    if (Object.prototype.hasOwnProperty.call(cycleSalaries, initialCycleKey)) {
-      return cycleSalaries[initialCycleKey].toString();
+  const resolvedEntries = useMemo<SalaryCycleEntry[]>(() => {
+    if (cycleSalaryEntries.length > 0) return cycleSalaryEntries;
+    return Object.entries(cycleSalaries).map(([cycleKey, inHandSalary]) => ({
+      cycleKey,
+      inHandSalary,
+    }));
+  }, [cycleSalaryEntries, cycleSalaries]);
+
+  const effectiveFromCycle = useMemo(
+    () =>
+      resolveEffectiveFromCycle(
+        defaultSalaryEffectiveFrom,
+        defaultSalary,
+        resolvedEntries,
+        currentCreditDay || 31
+      ),
+    [defaultSalaryEffectiveFrom, defaultSalary, resolvedEntries, currentCreditDay]
+  );
+
+  const getInitialSalaryForCycle = (cycleKey: string): string => {
+    if (Object.prototype.hasOwnProperty.call(cycleSalaries, cycleKey)) {
+      return cycleSalaries[cycleKey].toString();
     }
-    return defaultSalary > 0 ? defaultSalary.toString() : '';
-  }, [cycleSalaries, initialCycleKey, defaultSalary]);
+    const forward = resolveForwardDefaultForCycle(
+      cycleKey,
+      resolvedEntries,
+      defaultSalary,
+      effectiveFromCycle
+    );
+    return forward > 0 ? forward.toString() : '';
+  };
+
+  const initialAmount = useMemo(
+    () => getInitialSalaryForCycle(initialCycleKey),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cycleSalaries, resolvedEntries, initialCycleKey, defaultSalary, effectiveFromCycle]
+  );
 
   const formik = useFormik({
     initialValues: {
@@ -163,13 +205,7 @@ function SalaryForm({
               if (!selected) return;
               const nextCycle = (selected as OptionType).value;
               formik.setFieldValue('cycleKey', nextCycle);
-              if (Object.prototype.hasOwnProperty.call(cycleSalaries, nextCycle)) {
-                formik.setFieldValue('inHandSalary', cycleSalaries[nextCycle].toString());
-              } else if (defaultSalary > 0) {
-                formik.setFieldValue('inHandSalary', defaultSalary.toString());
-              } else {
-                formik.setFieldValue('inHandSalary', '');
-              }
+              formik.setFieldValue('inHandSalary', getInitialSalaryForCycle(nextCycle));
             }}
             isClearable={false}
           />
@@ -247,7 +283,7 @@ function SalaryForm({
             className="mt-0.5 h-4 w-4 rounded border-neutral-300 dark:border-neutral-600 accent-neutral-900 dark:accent-neutral-100 cursor-pointer"
           />
           <span className="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed">
-            Also save as default monthly in-hand salary for other months without a custom amount
+            Also apply as default monthly in-hand salary from this month to upcoming months
           </span>
         </label>
 
@@ -279,8 +315,10 @@ export default function SalaryModal({
   onClose,
   selectedCycle,
   defaultSalary,
+  defaultSalaryEffectiveFrom = '',
   currentCreditDay,
   cycleSalaries,
+  cycleSalaryEntries = [],
   onSaveSalary,
 }: SalaryModalProps) {
   if (!isOpen) return null;
@@ -297,8 +335,10 @@ export default function SalaryModal({
         onClose={onClose}
         initialCycleKey={initialCycleKey}
         defaultSalary={defaultSalary}
+        defaultSalaryEffectiveFrom={defaultSalaryEffectiveFrom}
         currentCreditDay={currentCreditDay}
         cycleSalaries={cycleSalaries}
+        cycleSalaryEntries={cycleSalaryEntries}
         onSaveSalary={onSaveSalary}
       />
     </div>

@@ -1,23 +1,28 @@
-import { AnalyticsSummary, IBudget, IExpense } from '@/types/expense';
+import { AnalyticsSummary, BudgetSummary, IBudget, IExpense } from '@/types/expense';
+import type { SalaryCycleEntry } from '@/lib/salaryResolver';
 
 export interface SalarySettingsCache {
   monthlySalary: number;
+  defaultSalaryEffectiveFrom?: string;
   inHandSalary: number;
   hasCycleSalary: boolean;
   salaryCreditDay: number;
   cycleSalaries: Record<string, number>;
+  cycleSalaryEntries?: SalaryCycleEntry[];
 }
 
 export interface DashboardSnapshot {
   transactions: IExpense[];
   analytics: AnalyticsSummary;
   budgets: IBudget[];
+  budgetSummary?: BudgetSummary;
   salarySettings: SalarySettingsCache;
 }
 
 export interface BudgetsSnapshot {
   budgets: IBudget[];
-  salaryCreditDay: number;
+  budgetSummary?: BudgetSummary;
+  salarySettings: SalarySettingsCache;
 }
 
 let cachedSelectedCycle: string | null = null;
@@ -58,4 +63,3 @@ export function clearAllClientCache(): void {
   dashboardSnapshots.clear();
   budgetsSnapshots.clear();
 }
-

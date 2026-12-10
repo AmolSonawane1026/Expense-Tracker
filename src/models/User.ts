@@ -6,6 +6,7 @@ export interface IUserDocument extends Document {
   password?: string;
   role: 'user' | 'admin';
   monthlySalary: number;
+  defaultSalaryEffectiveFrom?: string; // e.g. "2026-12"
   salaryCreditDay: number; // e.g. 31 (last date of month)
   createdAt: Date;
   updatedAt: Date;
@@ -46,6 +47,11 @@ const UserSchema = new Schema<IUserDocument>(
       type: Number,
       default: 0,
       min: 0,
+    },
+    defaultSalaryEffectiveFrom: {
+      type: String,
+      default: '',
+      trim: true,
     },
     salaryCreditDay: {
       type: Number,
