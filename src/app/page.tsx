@@ -442,9 +442,9 @@ function DashboardContent() {
         onExportClick={handleExportCSV}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
         {/* Top Month / Salary Cycle & Add In-Hand Salary Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-1">
           <div>
             <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-neutral-900 dark:text-neutral-50">
               Monthly Overview
@@ -455,9 +455,9 @@ function DashboardContent() {
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-            <div className="flex items-center gap-2 min-w-[260px] sm:min-w-[290px]">
+            <div className="flex items-center gap-2 w-full sm:w-[290px] min-w-0">
               <CalendarDays className="h-4 w-4 text-neutral-400 dark:text-neutral-500 shrink-0" />
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <CustomSelect
                   id="dashboard-cycle-select"
                   options={[
@@ -493,30 +493,32 @@ function DashboardContent() {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setIsSalaryModalOpen(true)}
-              className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-lg text-xs font-medium bg-white dark:bg-[#14171C] hover:bg-neutral-50 dark:hover:bg-[#1B1F27] text-neutral-800 dark:text-neutral-100 border border-neutral-200 dark:border-[#262A33] shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer shrink-0"
-            >
-              <IndianRupee className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400" />
-              <span>
-                {analytics.hasCycleSalary || analytics.inHandSalary > 0
-                  ? 'Edit In-Hand Salary'
-                  : 'Add In-Hand Salary'}
-              </span>
-            </button>
+            <div className="grid grid-cols-2 sm:flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsSalaryModalOpen(true)}
+                className="h-9 inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 rounded-lg text-xs font-medium bg-white dark:bg-[#14171C] hover:bg-neutral-50 dark:hover:bg-[#1B1F27] text-neutral-800 dark:text-neutral-100 border border-neutral-200 dark:border-[#262A33] shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer shrink-0"
+              >
+                <IndianRupee className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400 shrink-0" />
+                <span className="truncate">
+                  {analytics.hasCycleSalary || analytics.inHandSalary > 0
+                    ? 'Edit In-Hand Salary'
+                    : 'Add In-Hand Salary'}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              onClick={handleRefreshDashboard}
-              disabled={isRefreshing}
-              title="Refresh all dashboard data"
-              aria-label="Refresh Dashboard"
-              className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-lg text-xs font-medium bg-white dark:bg-[#14171C] hover:bg-neutral-50 dark:hover:bg-[#1B1F27] text-neutral-800 dark:text-neutral-100 border border-neutral-200 dark:border-[#262A33] shadow-[0_1px_2px_rgba(0,0,0,0.03)] disabled:opacity-60 cursor-pointer shrink-0"
-            >
-              <RefreshCw className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400" />
-              <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
-            </button>
+              <button
+                type="button"
+                onClick={handleRefreshDashboard}
+                disabled={isRefreshing}
+                title="Refresh all dashboard data"
+                aria-label="Refresh Dashboard"
+                className="h-9 inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 rounded-lg text-xs font-medium bg-white dark:bg-[#14171C] hover:bg-neutral-50 dark:hover:bg-[#1B1F27] text-neutral-800 dark:text-neutral-100 border border-neutral-200 dark:border-[#262A33] shadow-[0_1px_2px_rgba(0,0,0,0.03)] disabled:opacity-60 cursor-pointer shrink-0"
+              >
+                <RefreshCw className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400 shrink-0" />
+                <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+              </button>
+            </div>
           </div>
         </div>
 

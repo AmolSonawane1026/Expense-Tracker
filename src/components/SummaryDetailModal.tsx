@@ -86,18 +86,18 @@ export default function SummaryDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#262A33] rounded-2xl w-full max-w-2xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden"
+        className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#262A33] rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200 dark:border-[#22262E] shrink-0">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-neutral-200 dark:border-[#22262E] shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <div
-              className={`h-9 w-9 rounded-xl flex items-center justify-center border ${
+              className={`h-9 w-9 rounded-xl flex items-center justify-center border shrink-0 ${
                 isPaidMode
                   ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200/70 dark:border-emerald-900/50 text-emerald-600 dark:text-emerald-400'
                   : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200/70 dark:border-amber-900/50 text-amber-600 dark:text-amber-400'
@@ -109,11 +109,11 @@ export default function SummaryDetailModal({
                 <Clock className="h-4.5 w-4.5" />
               )}
             </div>
-            <div>
-              <h3 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-semibold text-neutral-900 dark:text-neutral-100 truncate">
                 {isPaidMode ? `Paid Expenses — ${shortCycle}` : `Pending / Due — ${shortCycle}`}
               </h3>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
                 {isPaidMode
                   ? 'Detailed breakdown of all paid expenses in this cycle'
                   : 'Remaining unpaid amounts across your monthly budgets'}
@@ -124,7 +124,7 @@ export default function SummaryDetailModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-[#1E222A] cursor-pointer"
+            className="p-2 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-[#1E222A] cursor-pointer shrink-0"
             aria-label="Close modal"
           >
             <X className="h-4.5 w-4.5" />
@@ -132,7 +132,7 @@ export default function SummaryDetailModal({
         </div>
 
         {/* Summary KPI Strip */}
-        <div className="px-6 py-3.5 bg-neutral-50/70 dark:bg-[#0F1115] border-b border-neutral-200 dark:border-[#22262E] grid grid-cols-3 gap-3 text-xs tabular-nums shrink-0">
+        <div className="px-4 sm:px-6 py-3.5 bg-neutral-50/70 dark:bg-[#0F1115] border-b border-neutral-200 dark:border-[#22262E] grid grid-cols-3 gap-2 sm:gap-3 text-xs tabular-nums shrink-0">
           <div>
             <span className="text-[11px] text-neutral-500 dark:text-neutral-400 block">
               {isPaidMode ? 'Total Paid' : 'Total Pending / Due'}
@@ -168,7 +168,7 @@ export default function SummaryDetailModal({
         </div>
 
         {/* Body */}
-        <div className="p-6 overflow-y-auto flex-1 space-y-3">
+        <div className="p-4 sm:p-6 overflow-y-auto overflow-x-hidden flex-1 space-y-3">
           {isPaidMode ? (
             isLoadingTransactions ? (
               <div className="py-10 text-center text-xs text-neutral-500 dark:text-neutral-400">
@@ -343,7 +343,7 @@ export default function SummaryDetailModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-neutral-200 dark:border-[#22262E] bg-neutral-50/50 dark:bg-[#0F1115] flex items-center justify-end shrink-0">
+        <div className="px-4 sm:px-6 py-3.5 border-t border-neutral-200 dark:border-[#22262E] bg-neutral-50/50 dark:bg-[#0F1115] flex items-center justify-end shrink-0">
           <button
             type="button"
             onClick={onClose}

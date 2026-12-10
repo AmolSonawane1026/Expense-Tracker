@@ -157,8 +157,8 @@ function SalaryForm({
   );
 
   return (
-    <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#262A33] rounded-xl w-full max-w-md shadow-2xl overflow-hidden">
-      <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-200 dark:border-[#22262E]">
+    <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#262A33] rounded-xl w-full max-w-md max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 sm:py-4 border-b border-neutral-200 dark:border-[#22262E] shrink-0">
         <h3 className="text-base font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
           <IndianRupee className="h-4 w-4 text-neutral-500 dark:text-neutral-400" />
           Set Monthly In-Hand Salary
@@ -172,7 +172,7 @@ function SalaryForm({
         </button>
       </div>
 
-      <form onSubmit={formik.handleSubmit} noValidate className="p-5 space-y-4">
+      <form onSubmit={formik.handleSubmit} noValidate className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
         {serverError && (
           <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-xs text-rose-700 dark:text-rose-400 font-medium">
             {serverError}
@@ -329,7 +329,7 @@ export default function SalaryModal({
       : getCycleForDate(new Date(), currentCreditDay || 31);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs">
       <SalaryForm
         key={`${initialCycleKey}-${currentCreditDay}`}
         onClose={onClose}

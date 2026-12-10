@@ -219,16 +219,16 @@ function TransactionForm({
   return (
     <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#262A33] rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
       {/* Modal Header */}
-      <div className="flex items-center justify-between px-6 py-4.5 border-b border-neutral-200 dark:border-[#22262E] shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-xl bg-neutral-100 dark:bg-[#1A1D24] border border-neutral-200/80 dark:border-[#262A33] flex items-center justify-center text-neutral-700 dark:text-neutral-200">
+      <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4.5 border-b border-neutral-200 dark:border-[#22262E] shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="h-9 w-9 rounded-xl bg-neutral-100 dark:bg-[#1A1D24] border border-neutral-200/80 dark:border-[#262A33] flex items-center justify-center text-neutral-700 dark:text-neutral-200 shrink-0">
             <Receipt className="h-4.5 w-4.5" />
           </div>
-          <div>
-            <h3 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold text-neutral-900 dark:text-neutral-100 truncate">
               {editingExpense ? 'Edit Expense' : 'Add Expense'}
             </h3>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
               Select from your monthly budgets or write a custom expense
             </p>
           </div>
@@ -236,7 +236,7 @@ function TransactionForm({
         <button
           type="button"
           onClick={onClose}
-          className="p-2 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-[#1E222A] cursor-pointer"
+          className="p-2 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-[#1E222A] cursor-pointer shrink-0"
           aria-label="Close modal"
         >
           <X className="h-4.5 w-4.5" />
@@ -249,7 +249,7 @@ function TransactionForm({
         noValidate
         className="flex flex-col flex-1 min-h-0"
       >
-        <div className="p-6 space-y-5 overflow-y-auto flex-1">
+        <div className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto flex-1">
           {serverError && (
             <div className="p-3.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-xs text-rose-700 dark:text-rose-400 font-medium">
               {serverError}
@@ -258,7 +258,7 @@ function TransactionForm({
 
           {/* 1. Budget / Expense Selector */}
           <div>
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
                 Budget / Expense
               </label>
@@ -549,7 +549,7 @@ function TransactionForm({
         </div>
 
         {/* Sticky Footer Actions */}
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-neutral-200 dark:border-[#22262E] bg-neutral-50/50 dark:bg-[#0F1115] shrink-0">
+        <div className="flex items-center justify-end gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-t border-neutral-200 dark:border-[#22262E] bg-neutral-50/50 dark:bg-[#0F1115] shrink-0">
           <button
             type="button"
             onClick={onClose}
@@ -591,7 +591,7 @@ export default function TransactionModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs">
       <TransactionForm
         key={`${editingExpense?._id || 'new-transaction'}-${initialCategory || ''}-${selectedCycle || 'default'}-${budgets.length}`}
         editingExpense={editingExpense}

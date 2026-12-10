@@ -90,9 +90,9 @@ export default function TransactionList({
   const uniqueCategories = Array.from(new Set(allCategories));
 
   return (
-    <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+    <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
       {/* Top Header & Cycle Selector */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 mb-4 border-b border-neutral-200 dark:border-[#22262E]">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 mb-4 border-b border-neutral-200 dark:border-[#22262E]">
         <div>
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
@@ -109,9 +109,9 @@ export default function TransactionList({
         </div>
 
         {/* Cycle Dropdown */}
-        <div className="flex items-center gap-2 self-start sm:self-center min-w-[260px] sm:min-w-[300px]">
+        <div className="flex items-center gap-2 w-full sm:w-[300px] min-w-0">
           <CalendarDays className="h-4 w-4 text-neutral-400 dark:text-neutral-500 shrink-0" />
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             <CustomSelect
               id="salary-cycle-select"
               options={[
@@ -221,8 +221,81 @@ export default function TransactionList({
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+        <>
+          {/* Mobile Card Layout (< 768px) */}
+          <div className="md:hidden space-y-2.5">
+            {transactions.map((item) => {
+              const isExpense = item.type === 'expense';
+              return (
+                <div
+                  key={item._id}
+                  className="p-3.5 rounded-lg border border-neutral-200/90 dark:border-[#232730] bg-neutral-50/50 dark:bg-[#16191F] space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium text-neutral-900 dark:text-neutral-100 text-[13px] truncate">
+                        {item.title}
+                      </div>
+                      {item.notes && (
+                        <div className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate mt-0.5">
+                          {item.notes}
+                        </div>
+                      )}
+                    </div>
+                    <div
+                      className={`font-semibold text-[13px] tabular-nums shrink-0 ${
+                        isExpense
+                          ? 'text-neutral-900 dark:text-neutral-100'
+                          : 'text-emerald-700 dark:text-emerald-400'
+                      }`}
+                    >
+                      {isExpense ? '-' : '+'}
+                      {formatCurrency(item.amount)}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-neutral-200/60 dark:border-[#232730]">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-neutral-500 dark:text-neutral-400 min-w-0">
+                      <span className="inline-block px-2 py-0.5 rounded bg-neutral-100 dark:bg-[#1A1D24] text-neutral-700 dark:text-neutral-300 border border-neutral-200/80 dark:border-[#262A33] font-medium truncate max-w-[140px]">
+                        {item.category}
+                      </span>
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <Calendar className="h-3 w-3 text-neutral-400" />
+                        {formatDate(item.date)}
+                      </span>
+                      <span className="uppercase tracking-wide font-medium">
+                        {item.paymentMethod.replace('_', ' ')}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onEdit(item)}
+                        className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-[#1E222A] cursor-pointer"
+                        title="Edit transaction details"
+                      >
+                        <Edit2 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteClick(item._id)}
+                        disabled={deletingId === item._id}
+                        className="p-1.5 rounded-md text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-neutral-100 dark:hover:bg-[#1E222A] disabled:opacity-50 cursor-pointer"
+                        title="Delete transaction"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop & Tablet Table (>= 768px) */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left text-xs">
             <thead className="border-b border-neutral-200 dark:border-[#22262E] text-neutral-500 dark:text-neutral-400 font-medium text-[11px] uppercase tracking-wider">
               <tr>
                 <th className="py-2.5 px-3">Transaction</th>
@@ -319,6 +392,7 @@ export default function TransactionList({
             </tbody>
           </table>
         </div>
+        </>
       )}
     </div>
   );

@@ -73,8 +73,8 @@ export default function CategoryChart({ categories, totalExpense, isLoading = fa
   const currentHovered = categories.find((c) => c.category === activeCategory);
 
   return (
-    <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-5 flex flex-col justify-between shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-      <div className="flex items-center justify-between mb-4">
+    <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-4 sm:p-5 flex flex-col justify-between shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div>
           <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
             Expense by Category
@@ -83,7 +83,7 @@ export default function CategoryChart({ categories, totalExpense, isLoading = fa
             Distribution across active categories
           </p>
         </div>
-        <span className="text-[11px] px-2 py-0.5 rounded-md bg-neutral-100 dark:bg-[#1A1D24] border border-neutral-200/80 dark:border-[#262A33] text-neutral-600 dark:text-neutral-300 font-medium tabular-nums">
+        <span className="text-[11px] px-2 py-0.5 rounded-md bg-neutral-100 dark:bg-[#1A1D24] border border-neutral-200/80 dark:border-[#262A33] text-neutral-600 dark:text-neutral-300 font-medium tabular-nums shrink-0">
           {categories.length} {categories.length === 1 ? 'Category' : 'Categories'}
         </span>
       </div>

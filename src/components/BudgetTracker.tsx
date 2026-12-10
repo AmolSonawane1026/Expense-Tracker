@@ -24,7 +24,7 @@ export default function BudgetTracker({
   onDeleteBudget,
 }: BudgetTrackerProps) {
   return (
-    <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+    <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
         <div>
           <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
@@ -58,7 +58,7 @@ export default function BudgetTracker({
             )}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/budgets"
             className="h-8 flex items-center gap-1.5 px-3 rounded-lg text-xs font-medium text-neutral-700 dark:text-neutral-200 bg-white dark:bg-[#181B20] hover:bg-neutral-50 dark:hover:bg-[#1E222A] border border-neutral-200 dark:border-[#262A33] cursor-pointer"
@@ -135,7 +135,7 @@ export default function BudgetTracker({
                       <button
                         type="button"
                         onClick={() => onEditBudget(b)}
-                        className="opacity-60 group-hover:opacity-100 p-1 rounded hover:bg-neutral-200/70 dark:hover:bg-[#232730] text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 cursor-pointer"
+                        className="opacity-80 sm:opacity-60 group-hover:opacity-100 p-1 rounded hover:bg-neutral-200/70 dark:hover:bg-[#232730] text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 cursor-pointer"
                         title="Edit budget"
                       >
                         <Edit2 className="h-3.5 w-3.5" />
@@ -143,7 +143,7 @@ export default function BudgetTracker({
                       <button
                         type="button"
                         onClick={() => onDeleteBudget(b._id)}
-                        className="opacity-60 group-hover:opacity-100 p-1 rounded hover:bg-neutral-200/70 dark:hover:bg-[#232730] text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                        className="opacity-80 sm:opacity-60 group-hover:opacity-100 p-1 rounded hover:bg-neutral-200/70 dark:hover:bg-[#232730] text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                         title="Remove budget"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -151,7 +151,7 @@ export default function BudgetTracker({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between text-xs mb-2 tabular-nums">
+                  <div className="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 text-xs mb-2 tabular-nums">
                     <span className="text-neutral-500 dark:text-neutral-400">
                       Spent:{' '}
                       <strong className="text-neutral-900 dark:text-neutral-100 font-semibold">

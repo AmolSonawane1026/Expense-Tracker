@@ -300,9 +300,9 @@ function BudgetsPageContent() {
         onAddClick={() => setIsTransactionModalOpen(true)}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
         {/* Header Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-1">
           <div>
             <Link
               href="/"
@@ -320,9 +320,9 @@ function BudgetsPageContent() {
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-            <div className="flex items-center gap-2 min-w-[260px] sm:min-w-[290px]">
+            <div className="flex items-center gap-2 w-full sm:w-[290px] min-w-0">
               <CalendarDays className="h-4 w-4 text-neutral-400 dark:text-neutral-500 shrink-0" />
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <CustomSelect
                   id="budgets-cycle-select"
                   options={[
@@ -529,7 +529,7 @@ function BudgetsPageContent() {
         </div>
 
         {/* Budgets List Panel */}
-        <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-neutral-200 dark:border-[#22262E]">
             <div className="flex items-center gap-2">
               <Target className="h-4 w-4 text-neutral-400 dark:text-neutral-500" />
@@ -642,7 +642,7 @@ function BudgetsPageContent() {
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between text-xs mb-2 tabular-nums">
+                      <div className="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 text-xs mb-2 tabular-nums">
                         <span className="text-neutral-500 dark:text-neutral-400">
                           Spent:{' '}
                           <strong className="text-neutral-900 dark:text-neutral-100 font-semibold">
