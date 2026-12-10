@@ -31,8 +31,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Protect the dashboard / root path
-  if (pathname === '/') {
+  // Protect the dashboard and budgets paths
+  if (pathname === '/' || pathname === '/budgets') {
     if (!isAuth) {
       const loginUrl = new URL('/login', request.url);
       return NextResponse.redirect(loginUrl);
@@ -42,8 +42,6 @@ export async function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-export { proxy as middleware };
-
 export const config = {
-  matcher: ['/', '/login', '/register'],
+  matcher: ['/', '/budgets', '/login', '/register'],
 };

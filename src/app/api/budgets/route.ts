@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Budget from '@/models/Budget';
 import Expense from '@/models/Expense';
+import User from '@/models/User';
 import mongoose from 'mongoose';
 import { getAuthUser } from '@/lib/auth';
 import { budgetCreateSchema } from '@/lib/validations';
+import { getCycleRangeByKey, getCycleForDate } from '@/lib/salaryCycle';
 
 export async function GET(request: NextRequest) {
   try {
@@ -18,22 +20,39 @@ export async function GET(request: NextRequest) {
 
     await connectDB();
 
-    const budgets = await Budget.find({ userId: authPayload.userId }).lean();
+    const cycleKey = request.nextUrl.searchParams.get('cycleKey');
 
-    // Calculate current month start and end
-    const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+    const [budgets, user] = await Promise.all([
+      Budget.find({ userId: authPayload.userId }).lean(),
+      User.findById(authPayload.userId).select('salaryCreditDay').lean(),
+    ]);
 
-    // Get expenses in current month scoped to user
-    const monthExpenses = await Expense.find({
+    const creditDay = user?.salaryCreditDay || 31;
+    const targetCycleKey =
+      cycleKey && cycleKey !== 'all'
+        ? cycleKey
+        : cycleKey === 'all'
+          ? 'all'
+          : getCycleForDate(new Date(), creditDay);
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const expenseFilter: Record<string, any> = {
       userId: authPayload.userId,
       type: 'expense',
-      date: { $gte: startOfMonth, $lte: endOfMonth },
-    }).lean();
+      status: { $ne: 'note' },
+    };
+
+    if (targetCycleKey !== 'all') {
+      const range = getCycleRangeByKey(targetCycleKey, creditDay);
+      if (range) {
+        expenseFilter.date = { $gte: range.startDate, $lte: range.endDate };
+      }
+    }
+
+    const cycleExpenses = await Expense.find(expenseFilter).lean();
 
     const spentByCategory: Record<string, number> = {};
-    for (const exp of monthExpenses) {
+    for (const exp of cycleExpenses) {
       spentByCategory[exp.category] = (spentByCategory[exp.category] || 0) + exp.amount;
     }
 
@@ -84,14 +103,30 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { category, monthlyLimit } = validated.data;
+    const { category, subCategory, monthlyLimit } = validated.data;
+    const trimmedCategory = category.trim();
+    const isMiscellaneous = trimmedCategory.toLowerCase() === 'miscellaneous expense';
+    const trimmedSub = isMiscellaneous && subCategory ? subCategory.trim() : '';
 
     await connectDB();
 
     // Upsert budget for category for this specific user
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const updateQuery: Record<string, any> = {
+      $set: {
+        userId: authPayload.userId,
+        category: trimmedCategory,
+        monthlyLimit,
+        ...(trimmedSub ? { subCategory: trimmedSub } : {}),
+      },
+    };
+    if (!trimmedSub) {
+      updateQuery.$unset = { subCategory: '' };
+    }
+
     const budget = await Budget.findOneAndUpdate(
-      { userId: authPayload.userId, category: category.trim() },
-      { userId: authPayload.userId, category: category.trim(), monthlyLimit },
+      { userId: authPayload.userId, category: trimmedCategory },
+      updateQuery,
       { upsert: true, new: true, runValidators: true }
     );
 

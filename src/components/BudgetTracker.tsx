@@ -1,54 +1,81 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { IBudget } from '@/types/expense';
 import { formatCurrency } from '@/lib/utils';
-import { Target, AlertCircle, Plus, Trash2 } from 'lucide-react';
+import { Target, AlertCircle, Plus, Trash2, Edit2, List } from 'lucide-react';
 
 interface BudgetTrackerProps {
   budgets: IBudget[];
+  isLoading?: boolean;
   onOpenBudgetModal: () => void;
-  onDeleteBudget: (id: string) => void;
+  onEditBudget: (budget: IBudget) => void;
+  onDeleteBudget: (id: string) => Promise<void>;
 }
 
 export default function BudgetTracker({
   budgets,
+  isLoading = false,
   onOpenBudgetModal,
+  onEditBudget,
   onDeleteBudget,
 }: BudgetTrackerProps) {
   return (
-    <div className="bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 rounded-2xl p-6 shadow-sm">
-      <div className="flex items-center justify-between mb-4">
+    <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
         <div>
-          <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-            <Target className="h-4 w-4 text-indigo-500" />
+          <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
+            <Target className="h-4 w-4 text-neutral-400 dark:text-neutral-500" />
             Monthly Category Budgets
+            {budgets && budgets.length > 0 && (
+              <span className="text-[11px] font-medium tabular-nums px-2 py-0.5 rounded-md bg-neutral-100 dark:bg-[#1A1D24] border border-neutral-200/80 dark:border-[#262A33] text-neutral-600 dark:text-neutral-300">
+                {budgets.length}
+              </span>
+            )}
           </h3>
-          <p className="text-xs text-slate-500 dark:text-zinc-400">Track and avoid overspending</p>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+            Track spending caps across categories for the selected cycle
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={onOpenBudgetModal}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 border border-indigo-200/60 dark:border-indigo-800/40 transition cursor-pointer"
-        >
-          <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-          <span>Set Budget</span>
-        </button>
-      </div>
-
-      {!budgets || budgets.length === 0 ? (
-        <div className="text-center py-8 border border-dashed border-slate-200 dark:border-zinc-800 rounded-xl">
-          <p className="text-xs text-slate-500 dark:text-zinc-400">No monthly budgets set yet.</p>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/budgets"
+            className="h-8 flex items-center gap-1.5 px-3 rounded-lg text-xs font-medium text-neutral-700 dark:text-neutral-200 bg-white dark:bg-[#181B20] hover:bg-neutral-50 dark:hover:bg-[#1E222A] border border-neutral-200 dark:border-[#262A33] cursor-pointer"
+          >
+            <List className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400" />
+            <span>View All{budgets && budgets.length > 0 ? ` (${budgets.length})` : ''}</span>
+          </Link>
           <button
             type="button"
             onClick={onOpenBudgetModal}
-            className="mt-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+            className="h-8 flex items-center gap-1.5 px-3 rounded-lg text-xs font-medium bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-neutral-100 dark:hover:bg-neutral-200 dark:text-neutral-950 cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Set Budget</span>
+          </button>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="py-10 text-center text-xs text-neutral-500 dark:text-neutral-400">
+          Loading budgets...
+        </div>
+      ) : !budgets || budgets.length === 0 ? (
+        <div className="text-center py-8 border border-dashed border-neutral-200 dark:border-[#262A33] rounded-lg">
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            No monthly budgets set yet.
+          </p>
+          <button
+            type="button"
+            onClick={onOpenBudgetModal}
+            className="mt-2 text-xs font-medium text-neutral-900 dark:text-neutral-100 hover:underline cursor-pointer"
           >
             Create your first budget limit
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {budgets.map((b) => {
             const spent = b.spent || 0;
             const percentage = b.percentage || 0;
@@ -56,63 +83,84 @@ export default function BudgetTracker({
             const isWarning = percentage >= 75 && !isExceeded;
 
             const barColor = isExceeded
-              ? 'bg-rose-500'
+              ? 'bg-rose-600 dark:bg-rose-500'
               : isWarning
               ? 'bg-amber-500'
-              : 'bg-emerald-500';
+              : 'bg-emerald-600 dark:bg-emerald-500';
 
-            const badgeBg = isExceeded
-              ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/40'
+            const statusColor = isExceeded
+              ? 'text-rose-600 dark:text-rose-400'
               : isWarning
-              ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800/40'
-              : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/40';
+              ? 'text-amber-600 dark:text-amber-400'
+              : 'text-emerald-700 dark:text-emerald-400';
 
             return (
               <div
                 key={b._id}
-                className="bg-slate-50/80 dark:bg-zinc-800/50 border border-slate-200/70 dark:border-zinc-700/60 rounded-xl p-4 flex flex-col justify-between group hover:border-slate-300 dark:hover:border-zinc-600 transition"
+                className="bg-neutral-50/70 dark:bg-[#16191F] border border-neutral-200/80 dark:border-[#232730] rounded-lg p-3.5 flex flex-col justify-between group hover:border-neutral-300 dark:hover:border-[#323846]"
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="font-semibold text-sm text-slate-900 dark:text-zinc-100 truncate">
-                      {b.category}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteBudget(b._id)}
-                      className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
-                      title="Remove budget"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                  <div className="flex items-start justify-between gap-2 mb-2.5">
+                    <div className="min-w-0">
+                      <span className="font-medium text-sm text-neutral-900 dark:text-neutral-100 truncate block">
+                        {b.category}
+                      </span>
+                      {b.subCategory && (
+                        <span className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate block mt-0.5">
+                          {b.subCategory}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onEditBudget(b)}
+                        className="opacity-60 group-hover:opacity-100 p-1 rounded hover:bg-neutral-200/70 dark:hover:bg-[#232730] text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 cursor-pointer"
+                        title="Edit budget"
+                      >
+                        <Edit2 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteBudget(b._id)}
+                        className="opacity-60 group-hover:opacity-100 p-1 rounded hover:bg-neutral-200/70 dark:hover:bg-[#232730] text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                        title="Remove budget"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="flex items-center justify-between text-xs mb-1.5">
-                    <span className="text-slate-500 dark:text-zinc-400">
-                      Spent: <strong className="text-slate-900 dark:text-white font-semibold">{formatCurrency(spent)}</strong>
+                  <div className="flex items-center justify-between text-xs mb-2 tabular-nums">
+                    <span className="text-neutral-500 dark:text-neutral-400">
+                      Spent:{' '}
+                      <strong className="text-neutral-900 dark:text-neutral-100 font-semibold">
+                        {formatCurrency(spent)}
+                      </strong>
                     </span>
-                    <span className="text-slate-500 dark:text-zinc-400">
-                      Limit: <strong className="text-slate-700 dark:text-zinc-300 font-semibold">{formatCurrency(b.monthlyLimit)}</strong>
+                    <span className="text-neutral-500 dark:text-neutral-400">
+                      Cap:{' '}
+                      <strong className="text-neutral-700 dark:text-neutral-300 font-medium">
+                        {formatCurrency(b.monthlyLimit)}
+                      </strong>
                     </span>
                   </div>
 
                   {/* Progress bar */}
-                  <div className="w-full bg-slate-200/80 dark:bg-zinc-700/60 h-2 rounded-full overflow-hidden">
+                  <div className="w-full bg-neutral-200/80 dark:bg-[#232730] h-1.5 rounded-full overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                      className={`h-full rounded-full ${barColor}`}
                       style={{ width: `${Math.min(100, percentage)}%` }}
                     />
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between mt-3 pt-2 border-t border-slate-200/70 dark:border-zinc-700/40">
-                  <span
-                    className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${badgeBg} flex items-center gap-1`}
-                  >
+                <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-neutral-200/70 dark:border-[#232730] tabular-nums">
+                  <span className={`text-[11px] font-medium flex items-center gap-1 ${statusColor}`}>
                     {isExceeded && <AlertCircle className="h-3 w-3" />}
                     {percentage}% used
                   </span>
-                  <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                  <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
                     {isExceeded
                       ? `${formatCurrency(spent - b.monthlyLimit)} over`
                       : `${formatCurrency(b.monthlyLimit - spent)} left`}

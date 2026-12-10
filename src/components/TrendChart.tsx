@@ -13,79 +13,101 @@ interface MonthlyTrend {
 
 interface TrendChartProps {
   trends: MonthlyTrend[];
+  isLoading?: boolean;
 }
 
-export default function TrendChart({ trends }: TrendChartProps) {
+export default function TrendChart({ trends, isLoading = false }: TrendChartProps) {
+  if (isLoading) {
+    return (
+      <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-5 flex flex-col justify-between min-h-[290px] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div className="space-y-1.5">
+          <div className="h-4 w-36 rounded bg-neutral-100 dark:bg-[#1B1F27]" />
+          <div className="h-3 w-44 rounded bg-neutral-100 dark:bg-[#1B1F27]" />
+        </div>
+        <div className="flex-1 flex items-center justify-center text-xs text-neutral-400 dark:text-neutral-500">
+          Loading monthly trends...
+        </div>
+      </div>
+    );
+  }
+
   if (!trends || trends.length === 0) {
     return (
-      <div className="bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 rounded-2xl p-6 flex flex-col items-center justify-center min-h-[300px] text-center shadow-sm">
-        <div className="p-3 bg-slate-100 dark:bg-zinc-800 rounded-full mb-3 text-slate-400">
-          <TrendingUp className="h-6 w-6" />
+      <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-6 flex flex-col items-center justify-center min-h-[290px] text-center shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div className="p-2.5 bg-neutral-100 dark:bg-[#181B20] border border-neutral-200 dark:border-[#262A33] rounded-lg mb-3 text-neutral-400">
+          <TrendingUp className="h-5 w-5" />
         </div>
-        <h4 className="text-sm font-semibold text-slate-800 dark:text-zinc-200">No Trend History Yet</h4>
-        <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 max-w-xs">
-          Monthly income and expense history will populate here automatically.
+        <h4 className="text-sm font-medium text-neutral-800 dark:text-neutral-200">
+          No Trend History Yet
+        </h4>
+        <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 max-w-xs">
+          Monthly salary and expense history will populate here automatically.
         </p>
       </div>
     );
   }
 
-  // Find max value to scale chart bars nicely
-  const maxVal = Math.max(
-    ...trends.map((t) => Math.max(t.income, t.expense)),
-    100
-  );
+  const maxVal = Math.max(...trends.map((t) => Math.max(t.income, t.expense)), 100);
 
   return (
-    <div className="bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 rounded-2xl p-6 flex flex-col justify-between shadow-sm">
+    <div className="bg-white dark:bg-[#121417] border border-neutral-200 dark:border-[#22262E] rounded-xl p-5 flex flex-col justify-between shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h3 className="text-base font-semibold text-slate-900 dark:text-white">Income vs Expense Trend</h3>
-          <p className="text-xs text-slate-500 dark:text-zinc-400">Monthly financial comparison</p>
+          <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+            Salary vs Expense Trend
+          </h3>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            6-month cash-flow comparison
+          </p>
         </div>
         <div className="flex items-center gap-3 text-xs">
           <div className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-            <span className="text-slate-600 dark:text-zinc-300 font-medium">Income</span>
+            <span className="h-2 w-2 rounded-full bg-emerald-600 dark:bg-emerald-500" />
+            <span className="text-neutral-600 dark:text-neutral-300 font-medium">Salary</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
-            <span className="text-slate-600 dark:text-zinc-300 font-medium">Expense</span>
+            <span className="h-2 w-2 rounded-full bg-rose-600 dark:bg-rose-500" />
+            <span className="text-neutral-600 dark:text-neutral-300 font-medium">Expense</span>
           </div>
         </div>
       </div>
 
-      <div className="pt-6 pb-2">
-        <div className="grid grid-cols-6 gap-2 sm:gap-4 items-end h-44 border-b border-slate-200 dark:border-zinc-800 pb-2">
+      <div className="relative pt-6 pb-1">
+        {/* Subtle horizontal reference gridlines */}
+        <div className="pointer-events-none absolute inset-x-0 top-6 bottom-8 flex flex-col justify-between">
+          <div className="border-t border-dashed border-neutral-200/80 dark:border-[#22262E]" />
+          <div className="border-t border-dashed border-neutral-200/80 dark:border-[#22262E]" />
+          <div className="border-t border-dashed border-neutral-200/80 dark:border-[#22262E]" />
+        </div>
+
+        <div className="relative grid grid-cols-6 gap-2 sm:gap-4 items-end h-44 border-b border-neutral-200 dark:border-[#22262E] pb-2">
           {trends.map((t, idx) => {
-            const incomeHeight = Math.max(4, Math.round((t.income / maxVal) * 100));
-            const expenseHeight = Math.max(4, Math.round((t.expense / maxVal) * 100));
+            const incomeHeight = Math.max(3, Math.round((t.income / maxVal) * 100));
+            const expenseHeight = Math.max(3, Math.round((t.expense / maxVal) * 100));
 
             return (
               <div key={idx} className="flex flex-col items-center gap-2 group h-full justify-end">
                 {/* Net Badge on hover */}
-                <div className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-900 dark:bg-zinc-800 text-white pointer-events-none whitespace-nowrap shadow-md">
+                <div className="opacity-0 group-hover:opacity-100 text-[10px] font-medium tabular-nums px-2 py-0.5 rounded-md bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-950 pointer-events-none whitespace-nowrap shadow-sm">
                   Net: {formatCurrency(t.net)}
                 </div>
 
                 {/* Bars side by side */}
                 <div className="flex items-end gap-1.5 w-full justify-center h-32">
-                  {/* Income bar */}
                   <div
-                    className="w-3 sm:w-3.5 bg-emerald-500 hover:bg-emerald-400 rounded-t-sm transition-all duration-300 cursor-pointer"
+                    className="w-3 sm:w-3.5 bg-emerald-600/90 hover:bg-emerald-600 dark:bg-emerald-500/90 dark:hover:bg-emerald-400 rounded-t-[3px] cursor-pointer"
                     style={{ height: `${incomeHeight}%` }}
-                    title={`Income: ${formatCurrency(t.income)}`}
+                    title={`Salary / Income: ${formatCurrency(t.income)}`}
                   />
-                  {/* Expense bar */}
                   <div
-                    className="w-3 sm:w-3.5 bg-rose-500 hover:bg-rose-400 rounded-t-sm transition-all duration-300 cursor-pointer"
+                    className="w-3 sm:w-3.5 bg-rose-600/85 hover:bg-rose-600 dark:bg-rose-500/85 dark:hover:bg-rose-400 rounded-t-[3px] cursor-pointer"
                     style={{ height: `${expenseHeight}%` }}
                     title={`Expense: ${formatCurrency(t.expense)}`}
                   />
                 </div>
 
                 {/* Month label */}
-                <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 group-hover:text-slate-900 dark:group-hover:text-white transition">
+                <span className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400 group-hover:text-neutral-900 dark:group-hover:text-neutral-100">
                   {t.month}
                 </span>
               </div>

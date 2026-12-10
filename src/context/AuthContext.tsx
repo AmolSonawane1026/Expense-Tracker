@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { clearAllClientCache } from '@/lib/dashboardCache';
 
 export interface AuthUser {
   id: string;
@@ -76,6 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       console.error('Logout error:', err);
     } finally {
+      clearAllClientCache();
       setUser(null);
       router.push('/login');
       router.refresh();

@@ -5,6 +5,8 @@ export interface IUserDocument extends Document {
   email: string;
   password?: string;
   role: 'user' | 'admin';
+  monthlySalary: number;
+  salaryCreditDay: number; // e.g. 31 (last date of month)
   createdAt: Date;
   updatedAt: Date;
 }
@@ -33,12 +35,23 @@ const UserSchema = new Schema<IUserDocument>(
       type: String,
       required: [true, 'Please provide a password'],
       minlength: [6, 'Password must be at least 6 characters'],
-      select: false, // Do not return password by default in queries
+      select: false,
     },
     role: {
       type: String,
       enum: ['user', 'admin'],
       default: 'user',
+    },
+    monthlySalary: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    salaryCreditDay: {
+      type: Number,
+      default: 31,
+      min: 1,
+      max: 31,
     },
   },
   {
@@ -50,4 +63,3 @@ const User: Model<IUserDocument> =
   mongoose.models.User || mongoose.model<IUserDocument>('User', UserSchema);
 
 export default User;
-

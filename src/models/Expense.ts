@@ -1,5 +1,5 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
-import { TransactionType, PaymentMethod } from '@/types/expense';
+import { TransactionType, PaymentMethod, TransactionStatus } from '@/types/expense';
 
 export interface IExpenseDocument extends Document {
   userId: mongoose.Types.ObjectId;
@@ -8,6 +8,7 @@ export interface IExpenseDocument extends Document {
   type: TransactionType;
   category: string;
   paymentMethod: PaymentMethod;
+  status: TransactionStatus;
   date: Date;
   notes?: string;
   createdAt: Date;
@@ -50,6 +51,13 @@ const ExpenseSchema = new Schema<IExpenseDocument>(
       default: 'upi',
       required: true,
     },
+    status: {
+      type: String,
+      enum: ['paid', 'pending', 'note'],
+      default: 'paid',
+      required: true,
+      index: true,
+    },
     date: {
       type: Date,
       default: Date.now,
@@ -67,6 +75,7 @@ const ExpenseSchema = new Schema<IExpenseDocument>(
 );
 
 ExpenseSchema.index({ userId: 1, date: -1 });
+ExpenseSchema.index({ userId: 1, status: 1 });
 ExpenseSchema.index({ userId: 1, type: 1, category: 1 });
 ExpenseSchema.index({ userId: 1, title: 'text', notes: 'text' });
 

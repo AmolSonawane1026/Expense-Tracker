@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Expense from '@/models/Expense';
+import User from '@/models/User';
 import { getAuthUser } from '@/lib/auth';
 import { expenseCreateSchema } from '@/lib/validations';
+import { getCycleRangeByKey } from '@/lib/salaryCycle';
 
 export async function GET(request: NextRequest) {
   try {
@@ -19,7 +21,9 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const search = searchParams.get('search');
     const type = searchParams.get('type');
+    const status = searchParams.get('status');
     const category = searchParams.get('category');
+    const cycleKey = searchParams.get('cycleKey'); // e.g. "2026-11" or "all"
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
     const sort = searchParams.get('sort') || 'date_desc';
@@ -35,6 +39,10 @@ export async function GET(request: NextRequest) {
       filter.type = type;
     }
 
+    if (status && status !== 'all') {
+      filter.status = status;
+    }
+
     if (category && category !== 'all') {
       filter.category = category;
     }
@@ -48,6 +56,13 @@ export async function GET(request: NextRequest) {
         const end = new Date(endDate);
         end.setHours(23, 59, 59, 999);
         filter.date.$lte = end;
+      }
+    } else if (cycleKey && cycleKey !== 'all') {
+      const user = await User.findById(authPayload.userId).select('salaryCreditDay').lean();
+      const creditDay = user?.salaryCreditDay || 31;
+      const range = getCycleRangeByKey(cycleKey, creditDay);
+      if (range) {
+        filter.date = { $gte: range.startDate, $lte: range.endDate };
       }
     }
 
@@ -107,7 +122,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { title, amount, type, category, paymentMethod, date, notes } = validated.data;
+    const { title, amount, type, category, paymentMethod, status, date, notes } = validated.data;
 
     await connectDB();
 
@@ -118,6 +133,7 @@ export async function POST(request: NextRequest) {
       type,
       category: category.trim(),
       paymentMethod,
+      status: status || 'paid',
       date: date ? new Date(date) : new Date(),
       notes: notes ? notes.trim() : undefined,
     });

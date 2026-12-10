@@ -51,6 +51,7 @@ export const expenseCreateSchema = z.object({
       message: 'Invalid payment method',
     }
   ),
+  status: z.enum(['paid', 'pending', 'note']).default('paid'),
   date: z.union([z.string(), z.date()]).optional(),
   notes: z
     .string()
@@ -65,8 +66,40 @@ export const budgetCreateSchema = z.object({
     .trim()
     .min(1, { message: 'Category is required' })
     .max(60, { message: 'Category cannot exceed 60 characters' }),
+  subCategory: z
+    .string()
+    .trim()
+    .max(120, { message: 'Miscellaneous details cannot exceed 120 characters' })
+    .optional(),
   monthlyLimit: z.coerce
     .number()
     .positive({ message: 'Monthly limit must be greater than zero' }),
 });
+
+export const salaryUpdateSchema = z
+  .object({
+    inHandSalary: z.coerce
+      .number()
+      .min(0, { message: 'In-hand salary cannot be negative' })
+      .optional(),
+    monthlySalary: z.coerce
+      .number()
+      .min(0, { message: 'Monthly salary cannot be negative' })
+      .optional(),
+    salaryCreditDay: z.coerce
+      .number()
+      .int()
+      .min(1, { message: 'Salary credit day must be between 1 and 31' })
+      .max(31, { message: 'Salary credit day must be between 1 and 31' })
+      .optional(),
+    cycleKey: z
+      .string()
+      .regex(/^\d{4}-\d{2}$/, { message: 'Cycle key must be in YYYY-MM format' })
+      .optional(),
+    applyAsDefault: z.boolean().optional(),
+  })
+  .refine(
+    (data) => data.inHandSalary !== undefined || data.monthlySalary !== undefined,
+    { message: 'In-hand salary amount is required' }
+  );
 

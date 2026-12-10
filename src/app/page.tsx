@@ -1,8 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { ThemeProvider } from '@/context/ThemeContext';
-import { AuthProvider } from '@/context/AuthContext';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Navbar from '@/components/Navbar';
 import SummaryCards from '@/components/SummaryCards';
 import CategoryChart from '@/components/CategoryChart';
@@ -11,62 +9,125 @@ import BudgetTracker from '@/components/BudgetTracker';
 import TransactionList from '@/components/TransactionList';
 import TransactionModal from '@/components/TransactionModal';
 import BudgetModal from '@/components/BudgetModal';
-import { IExpense, IBudget, AnalyticsSummary } from '@/types/expense';
+import SalaryModal from '@/components/SalaryModal';
+import { CustomSelect, OptionType } from '@/components/ui/CustomSelect';
+import { IExpense, IBudget, AnalyticsSummary, TransactionStatus } from '@/types/expense';
 import { downloadCSV } from '@/lib/utils';
+import { getCycleForDate, getAvailableSalaryCycles } from '@/lib/salaryCycle';
+import {
+  getCachedSelectedCycle,
+  setCachedSelectedCycle,
+  getDashboardSnapshot,
+  setDashboardSnapshot,
+  invalidateDataCache,
+  SalarySettingsCache,
+} from '@/lib/dashboardCache';
+import { CalendarDays, IndianRupee } from 'lucide-react';
 
 interface FiltersState {
   search: string;
   type: string;
+  status: string;
   category: string;
   sort: string;
 }
 
-async function fetchDashboardData(filters: FiltersState) {
+const DEFAULT_FILTERS: FiltersState = {
+  search: '',
+  type: 'all',
+  status: 'all',
+  category: 'all',
+  sort: 'date_desc',
+};
+
+const EMPTY_ANALYTICS: AnalyticsSummary = {
+  grossSalary: 0,
+  inHandSalary: 0,
+  hasCycleSalary: false,
+  isUsingDefaultSalary: false,
+  salaryCreditDay: 31,
+  cycleKey: '',
+  cycleLabel: '',
+  totalPaid: 0,
+  totalPending: 0,
+  totalNotes: 0,
+  remainingSalary: 0,
+  totalBalance: 0,
+  totalIncome: 0,
+  totalExpense: 0,
+  savingsRate: 0,
+  utilizationRate: 0,
+  transactionCount: 0,
+  categoryBreakdown: [],
+  monthlyTrends: [],
+  paymentDistribution: [],
+};
+
+function makeCacheKey(cycleKey: string, filters: FiltersState): string {
+  return `${cycleKey}|${filters.search}|${filters.type}|${filters.status}|${filters.category}|${filters.sort}`;
+}
+
+async function fetchDashboardData(filters: FiltersState, cycleKey: string) {
   const params = new URLSearchParams();
   if (filters.search) params.set('search', filters.search);
   if (filters.type && filters.type !== 'all') params.set('type', filters.type);
+  if (filters.status && filters.status !== 'all') params.set('status', filters.status);
   if (filters.category && filters.category !== 'all') params.set('category', filters.category);
   if (filters.sort) params.set('sort', filters.sort);
+  if (cycleKey) params.set('cycleKey', cycleKey);
 
-  const [expRes, analRes, budRes] = await Promise.allSettled([
+  const cycleParams = new URLSearchParams();
+  if (cycleKey) cycleParams.set('cycleKey', cycleKey);
+  const cycleQuery = cycleParams.toString();
+
+  const [expRes, analRes, budRes, salRes] = await Promise.allSettled([
     fetch(`/api/expenses?${params.toString()}`).then((r) => r.json()),
-    fetch('/api/analytics').then((r) => r.json()),
-    fetch('/api/budgets').then((r) => r.json()),
+    fetch(`/api/analytics?${cycleQuery}`).then((r) => r.json()),
+    fetch(`/api/budgets?${cycleQuery}`).then((r) => r.json()),
+    fetch(`/api/user/salary?${cycleQuery}`).then((r) => r.json()),
   ]);
 
-  return { expRes, analRes, budRes };
+  return { expRes, analRes, budRes, salRes };
 }
 
 function DashboardContent() {
-  // Data states
-  const [transactions, setTransactions] = useState<IExpense[]>([]);
-  const [analytics, setAnalytics] = useState<AnalyticsSummary>({
-    totalBalance: 0,
-    totalIncome: 0,
-    totalExpense: 0,
-    savingsRate: 0,
-    transactionCount: 0,
-    categoryBreakdown: [],
-    monthlyTrends: [],
-    paymentDistribution: [],
+  const [selectedCycle, setSelectedCycle] = useState<string>(() => {
+    return getCachedSelectedCycle() || getCycleForDate(new Date(), 31);
   });
-  const [budgets, setBudgets] = useState<IBudget[]>([]);
+  const hasManualCycleSelection = useRef(Boolean(getCachedSelectedCycle()));
+
+  const [filters, setFilters] = useState<FiltersState>(DEFAULT_FILTERS);
+
+  const initialSnapshot = getDashboardSnapshot(makeCacheKey(selectedCycle, filters));
+
+  const [salarySettings, setSalarySettings] = useState<SalarySettingsCache>(() => {
+    return (
+      initialSnapshot?.salarySettings || {
+        monthlySalary: 0,
+        inHandSalary: 0,
+        hasCycleSalary: false,
+        salaryCreditDay: 31,
+        cycleSalaries: {},
+      }
+    );
+  });
+
+  const [transactions, setTransactions] = useState<IExpense[]>(
+    () => initialSnapshot?.transactions || []
+  );
+  const [analytics, setAnalytics] = useState<AnalyticsSummary>(
+    () => initialSnapshot?.analytics || EMPTY_ANALYTICS
+  );
+  const [budgets, setBudgets] = useState<IBudget[]>(() => initialSnapshot?.budgets || []);
 
   // UI & Loading states
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSeeding, setIsSeeding] = useState(false);
+  const [isLoading, setIsLoading] = useState(() => !initialSnapshot);
   const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
   const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
+  const [editingBudget, setEditingBudget] = useState<IBudget | null>(null);
+  const [isSalaryModalOpen, setIsSalaryModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<IExpense | null>(null);
   const [reloadTrigger, setReloadTrigger] = useState(0);
-
-  // Filters state
-  const [filters, setFilters] = useState<FiltersState>({
-    search: '',
-    type: 'all',
-    category: 'all',
-    sort: 'date_desc',
-  });
 
   const reloadData = () => {
     setReloadTrigger((prev) => prev + 1);
@@ -74,22 +135,64 @@ function DashboardContent() {
 
   useEffect(() => {
     let active = true;
+    const cacheKey = makeCacheKey(selectedCycle, filters);
 
-    fetchDashboardData(filters)
-      .then(({ expRes, analRes, budRes }) => {
+    fetchDashboardData(filters, selectedCycle)
+      .then(({ expRes, analRes, budRes, salRes }) => {
         if (!active) return;
         setIsLoading(false);
 
-        if (expRes.status === 'fulfilled' && expRes.value?.success) {
-          setTransactions(expRes.value.data || []);
+        const nextTransactions =
+          expRes.status === 'fulfilled' && expRes.value?.success
+            ? expRes.value.data || []
+            : null;
+        const nextAnalytics =
+          analRes.status === 'fulfilled' && analRes.value?.success
+            ? analRes.value.data
+            : null;
+        const nextBudgets =
+          budRes.status === 'fulfilled' && budRes.value?.success
+            ? budRes.value.data || []
+            : null;
+
+        let nextSalarySettings: SalarySettingsCache | null = null;
+        if (salRes.status === 'fulfilled' && salRes.value?.success) {
+          const nextCreditDay = salRes.value.salaryCreditDay || 31;
+          nextSalarySettings = {
+            monthlySalary: salRes.value.monthlySalary || 0,
+            inHandSalary: salRes.value.inHandSalary || 0,
+            hasCycleSalary: Boolean(salRes.value.hasCycleSalary),
+            salaryCreditDay: nextCreditDay,
+            cycleSalaries: salRes.value.cycleSalaries || {},
+          };
+          setSalarySettings(nextSalarySettings);
+
+          if (!hasManualCycleSelection.current) {
+            const trueCurrentCycle = getCycleForDate(new Date(), nextCreditDay);
+            if (trueCurrentCycle !== selectedCycle) {
+              hasManualCycleSelection.current = true;
+              setCachedSelectedCycle(trueCurrentCycle);
+              setSelectedCycle(trueCurrentCycle);
+            }
+          }
         }
 
-        if (analRes.status === 'fulfilled' && analRes.value?.success) {
-          setAnalytics(analRes.value.data);
-        }
+        if (nextTransactions !== null) setTransactions(nextTransactions);
+        if (nextAnalytics !== null) setAnalytics(nextAnalytics);
+        if (nextBudgets !== null) setBudgets(nextBudgets);
 
-        if (budRes.status === 'fulfilled' && budRes.value?.success) {
-          setBudgets(budRes.value.data || []);
+        if (
+          nextTransactions !== null &&
+          nextAnalytics !== null &&
+          nextBudgets !== null &&
+          nextSalarySettings !== null
+        ) {
+          setDashboardSnapshot(cacheKey, {
+            transactions: nextTransactions,
+            analytics: nextAnalytics,
+            budgets: nextBudgets,
+            salarySettings: nextSalarySettings,
+          });
         }
       })
       .catch((err) => {
@@ -101,7 +204,37 @@ function DashboardContent() {
     return () => {
       active = false;
     };
-  }, [filters, reloadTrigger]);
+  }, [filters, selectedCycle, reloadTrigger]);
+
+  const cycles = useMemo(
+    () => getAvailableSalaryCycles(salarySettings.salaryCreditDay),
+    [salarySettings.salaryCreditDay]
+  );
+
+  const handleCycleChange = (cycleKey: string) => {
+    hasManualCycleSelection.current = true;
+    setCachedSelectedCycle(cycleKey);
+    const snap = getDashboardSnapshot(makeCacheKey(cycleKey, filters));
+    if (snap) {
+      setTransactions(snap.transactions);
+      setAnalytics(snap.analytics);
+      setBudgets(snap.budgets);
+      setSalarySettings(snap.salarySettings);
+      setIsLoading(false);
+    } else {
+      setIsLoading(true);
+    }
+    setSelectedCycle(cycleKey);
+  };
+
+  const handleFilterChange = (newFilters: FiltersState) => {
+    const snap = getDashboardSnapshot(makeCacheKey(selectedCycle, newFilters));
+    if (snap) {
+      setTransactions(snap.transactions);
+      setIsLoading(false);
+    }
+    setFilters(newFilters);
+  };
 
   // Handle Save Transaction (Add or Update)
   const handleSaveTransaction = async (expenseData: Partial<IExpense>) => {
@@ -125,6 +258,28 @@ function DashboardContent() {
     }
 
     setEditingExpense(null);
+    invalidateDataCache();
+    reloadData();
+  };
+
+  // 1-Click Status Toggling on row
+  const handleStatusChange = async (id: string, newStatus: TransactionStatus) => {
+    const res = await fetch(`/api/expenses/${id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: newStatus }),
+    });
+
+    const json = await res.json();
+    if (!json.success) {
+      alert(json.error || 'Failed to update transaction status');
+      return;
+    }
+
+    setTransactions((prev) =>
+      prev.map((t) => (t._id === id ? { ...t, status: newStatus } : t))
+    );
+    invalidateDataCache();
     reloadData();
   };
 
@@ -135,18 +290,59 @@ function DashboardContent() {
     });
     const json = await res.json();
     if (json.success) {
+      invalidateDataCache();
       reloadData();
     } else {
       alert(json.error || 'Failed to delete transaction');
     }
   };
 
+  // Handle Save In-Hand Salary for a specific month/cycle
+  const handleSaveSalary = async (payload: {
+    cycleKey: string;
+    inHandSalary: number;
+    salaryCreditDay: number;
+    applyAsDefault: boolean;
+  }) => {
+    const res = await fetch('/api/user/salary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    const json = await res.json();
+    if (!json.success) {
+      throw new Error(json.error || 'Failed to save in-hand salary');
+    }
+
+    setSalarySettings({
+      monthlySalary: json.monthlySalary || 0,
+      inHandSalary: json.inHandSalary || 0,
+      hasCycleSalary: Boolean(json.hasCycleSalary),
+      salaryCreditDay: json.salaryCreditDay || 31,
+      cycleSalaries: json.cycleSalaries || {},
+    });
+
+    invalidateDataCache();
+    hasManualCycleSelection.current = true;
+    if (payload.cycleKey && payload.cycleKey !== selectedCycle) {
+      setCachedSelectedCycle(payload.cycleKey);
+      setSelectedCycle(payload.cycleKey);
+    } else {
+      reloadData();
+    }
+  };
+
   // Handle Save Budget
-  const handleSaveBudget = async (category: string, monthlyLimit: number) => {
+  const handleSaveBudget = async (
+    category: string,
+    monthlyLimit: number,
+    subCategory?: string
+  ) => {
     const res = await fetch('/api/budgets', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ category, monthlyLimit }),
+      body: JSON.stringify({ category, monthlyLimit, subCategory }),
     });
 
     const json = await res.json();
@@ -154,6 +350,7 @@ function DashboardContent() {
       throw new Error(json.error || 'Failed to save budget');
     }
 
+    invalidateDataCache();
     reloadData();
   };
 
@@ -165,26 +362,9 @@ function DashboardContent() {
       });
       const json = await res.json();
       if (json.success) {
+        invalidateDataCache();
         reloadData();
       }
-    }
-  };
-
-  // Handle Seed Demo Data
-  const handleSeed = async () => {
-    try {
-      setIsSeeding(true);
-      const res = await fetch('/api/seed', { method: 'POST' });
-      const json = await res.json();
-      if (json.success) {
-        reloadData();
-      } else {
-        alert(json.error || 'Failed to seed sample data');
-      }
-    } catch {
-      alert('Error connecting to backend seed API');
-    } finally {
-      setIsSeeding(false);
     }
   };
 
@@ -198,6 +378,7 @@ function DashboardContent() {
     const exportRows = transactions.map((t) => ({
       Title: t.title,
       Type: t.type,
+      Status: t.status || 'paid',
       Category: t.category,
       Amount: t.amount,
       PaymentMethod: t.paymentMethod,
@@ -209,55 +390,139 @@ function DashboardContent() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 flex flex-col transition-colors">
+    <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0B0C0E] text-neutral-900 dark:text-neutral-100 flex flex-col">
       {/* Clean Navbar */}
       <Navbar
         onAddClick={() => {
           setEditingExpense(null);
           setIsTransactionModalOpen(true);
         }}
-        onBudgetClick={() => setIsBudgetModalOpen(true)}
-        onSeedClick={handleSeed}
         onExportClick={handleExportCSV}
-        isSeeding={isSeeding}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        {/* Top Summary Metrics */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {/* Top Month / Salary Cycle & Add In-Hand Salary Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
+          <div>
+            <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-neutral-900 dark:text-neutral-50">
+              Monthly Overview
+            </h1>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+              Cycle runs 1st to last date of month &middot; Salary credited month-end
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <div className="flex items-center gap-2 min-w-[260px] sm:min-w-[290px]">
+              <CalendarDays className="h-4 w-4 text-neutral-400 dark:text-neutral-500 shrink-0" />
+              <div className="flex-1">
+                <CustomSelect
+                  id="dashboard-cycle-select"
+                  options={[
+                    { value: 'all', label: 'All Cycles (Lifetime)' },
+                    ...cycles.map((c) => {
+                      const hasSalary = Object.prototype.hasOwnProperty.call(
+                        salarySettings.cycleSalaries,
+                        c.cycleKey
+                      );
+                      return {
+                        value: c.cycleKey,
+                        label: hasSalary ? `${c.label} · Salary Set` : c.label,
+                      };
+                    }),
+                  ]}
+                  value={
+                    selectedCycle === 'all'
+                      ? { value: 'all', label: 'All Cycles (Lifetime)' }
+                      : {
+                          value: selectedCycle,
+                          label:
+                            cycles.find((c) => c.cycleKey === selectedCycle)?.label ||
+                            selectedCycle,
+                        }
+                  }
+                  onChange={(selected) => {
+                    if (selected) {
+                      handleCycleChange((selected as OptionType).value);
+                    }
+                  }}
+                  isClearable={false}
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsSalaryModalOpen(true)}
+              className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-lg text-xs font-medium bg-white dark:bg-[#14171C] hover:bg-neutral-50 dark:hover:bg-[#1B1F27] text-neutral-800 dark:text-neutral-100 border border-neutral-200 dark:border-[#262A33] shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer shrink-0"
+            >
+              <IndianRupee className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400" />
+              <span>
+                {analytics.hasCycleSalary || analytics.inHandSalary > 0
+                  ? 'Edit In-Hand Salary'
+                  : 'Add In-Hand Salary'}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Salary Cycle Summary Cards */}
         <SummaryCards
-          totalBalance={analytics.totalBalance}
-          totalIncome={analytics.totalIncome}
-          totalExpense={analytics.totalExpense}
-          savingsRate={analytics.savingsRate}
+          isLoading={isLoading}
+          inHandSalary={analytics.inHandSalary}
+          hasCycleSalary={analytics.hasCycleSalary}
+          isUsingDefaultSalary={analytics.isUsingDefaultSalary}
+          cycleKey={analytics.cycleKey || selectedCycle}
+          cycleLabel={analytics.cycleLabel || selectedCycle}
+          totalPaid={analytics.totalPaid || 0}
+          totalPending={analytics.totalPending || 0}
+          totalNotes={analytics.totalNotes || 0}
+          remainingSalary={analytics.remainingSalary}
+          utilizationRate={analytics.utilizationRate || 0}
+          savingsRate={analytics.savingsRate || 0}
           transactionCount={analytics.transactionCount}
+          onEditSalary={() => setIsSalaryModalOpen(true)}
         />
 
         {/* Analytics Charts (Breakdown & Trends) */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <CategoryChart
+            isLoading={isLoading}
             categories={analytics.categoryBreakdown}
             totalExpense={analytics.totalExpense}
           />
-          <TrendChart trends={analytics.monthlyTrends} />
+          <TrendChart isLoading={isLoading} trends={analytics.monthlyTrends} />
         </div>
 
         {/* Category Budgets Tracker */}
         <BudgetTracker
+          isLoading={isLoading}
           budgets={budgets}
-          onOpenBudgetModal={() => setIsBudgetModalOpen(true)}
+          onOpenBudgetModal={() => {
+            setEditingBudget(null);
+            setIsBudgetModalOpen(true);
+          }}
+          onEditBudget={(budget) => {
+            setEditingBudget(budget);
+            setIsBudgetModalOpen(true);
+          }}
           onDeleteBudget={handleDeleteBudget}
         />
 
-        {/* Transaction History & Filterable List */}
+        {/* Salary Cycle-Aware Transaction History & Status Toggling */}
         <TransactionList
           transactions={transactions}
           isLoading={isLoading}
+          selectedCycle={selectedCycle}
+          onCycleChange={handleCycleChange}
+          salaryCreditDay={salarySettings.salaryCreditDay}
           onEdit={(expense) => {
             setEditingExpense(expense);
             setIsTransactionModalOpen(true);
           }}
           onDelete={handleDeleteTransaction}
-          onFilterChange={(newFilters) => setFilters(newFilters)}
+          onStatusChange={handleStatusChange}
+          onFilterChange={handleFilterChange}
         />
       </main>
 
@@ -270,19 +535,36 @@ function DashboardContent() {
         }}
         onSave={handleSaveTransaction}
         editingExpense={editingExpense}
+        selectedCycle={selectedCycle}
+        salaryCreditDay={salarySettings.salaryCreditDay}
       />
 
-      {/* Set Category Budget Modal */}
+      {/* Set Monthly In-Hand Salary Modal */}
+      <SalaryModal
+        isOpen={isSalaryModalOpen}
+        onClose={() => setIsSalaryModalOpen(false)}
+        selectedCycle={selectedCycle}
+        defaultSalary={salarySettings.monthlySalary}
+        currentCreditDay={salarySettings.salaryCreditDay}
+        cycleSalaries={salarySettings.cycleSalaries}
+        onSaveSalary={handleSaveSalary}
+      />
+
+      {/* Set / Edit Category Budget Modal */}
       <BudgetModal
         isOpen={isBudgetModalOpen}
-        onClose={() => setIsBudgetModalOpen(false)}
+        onClose={() => {
+          setIsBudgetModalOpen(false);
+          setEditingBudget(null);
+        }}
+        editingBudget={editingBudget}
         onSave={handleSaveBudget}
       />
 
       {/* Footer */}
-      <footer className="border-t border-slate-200/80 dark:border-zinc-900 py-6 text-center text-xs text-slate-500 dark:text-zinc-500">
+      <footer className="border-t border-neutral-200 dark:border-[#1E222A] py-5 text-center text-xs text-neutral-500 dark:text-neutral-500">
         <div className="max-w-7xl mx-auto px-4">
-          ExpenseFlow &bull; Clean Personal Finance &amp; Expense Manager
+          ExpenseFlow &middot; Monthly Expense &amp; Cash-Flow Ledger (INR)
         </div>
       </footer>
     </div>
@@ -290,11 +572,5 @@ function DashboardContent() {
 }
 
 export default function HomePage() {
-  return (
-    <ThemeProvider>
-      <AuthProvider>
-        <DashboardContent />
-      </AuthProvider>
-    </ThemeProvider>
-  );
+  return <DashboardContent />;
 }

@@ -45,6 +45,10 @@ export const transactionYupSchema = Yup.object().shape({
     .required('Category is required'),
   paymentMethod: Yup.string()
     .required('Payment method is required'),
+  status: Yup.string()
+    .oneOf(['paid', 'pending', 'note'])
+    .default('paid')
+    .required('Status is required'),
   date: Yup.string()
     .required('Date is required'),
   notes: Yup.string()
@@ -55,10 +59,30 @@ export const transactionYupSchema = Yup.object().shape({
 export const budgetYupSchema = Yup.object().shape({
   category: Yup.string()
     .trim()
-    .required('Category is required'),
+    .min(1, 'Category or expense name is required')
+    .max(60, 'Category cannot exceed 60 characters')
+    .required('Category or expense name is required'),
+  subCategory: Yup.string()
+    .trim()
+    .max(120, 'Miscellaneous details cannot exceed 120 characters'),
   monthlyLimit: Yup.number()
     .typeError('Monthly limit must be a number')
     .positive('Limit must be greater than zero')
     .required('Monthly limit is required'),
 });
 
+export const salaryYupSchema = Yup.object().shape({
+  cycleKey: Yup.string()
+    .matches(/^\d{4}-\d{2}$/, 'Please select a valid salary month')
+    .required('Salary month is required'),
+  inHandSalary: Yup.number()
+    .typeError('In-hand salary must be a number')
+    .min(0, 'In-hand salary cannot be negative')
+    .required('In-hand salary is required'),
+  salaryCreditDay: Yup.number()
+    .typeError('Day must be a number')
+    .min(1, 'Day must be between 1 and 31')
+    .max(31, 'Day must be between 1 and 31')
+    .required('Salary credit day is required'),
+  applyAsDefault: Yup.boolean().default(false),
+});

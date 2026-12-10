@@ -1,4 +1,5 @@
 export type TransactionType = 'expense' | 'income';
+export type TransactionStatus = 'paid' | 'pending' | 'note';
 
 export type PaymentMethod = 
   | 'cash' 
@@ -16,6 +17,7 @@ export interface IExpense {
   type: TransactionType;
   category: string;
   paymentMethod: PaymentMethod;
+  status: TransactionStatus;
   date: string | Date;
   notes?: string;
   createdAt?: string | Date;
@@ -26,6 +28,7 @@ export interface IBudget {
   _id: string;
   userId?: string;
   category: string;
+  subCategory?: string;
   monthlyLimit: number;
   spent?: number;
   percentage?: number;
@@ -34,10 +37,22 @@ export interface IBudget {
 }
 
 export interface AnalyticsSummary {
+  grossSalary: number;
+  inHandSalary: number;
+  hasCycleSalary: boolean;
+  isUsingDefaultSalary: boolean;
+  salaryCreditDay: number;
+  cycleKey: string;
+  cycleLabel: string;
+  totalPaid: number;
+  totalPending: number;
+  totalNotes: number;
+  remainingSalary: number;
   totalBalance: number;
   totalIncome: number;
   totalExpense: number;
   savingsRate: number;
+  utilizationRate: number;
   transactionCount: number;
   categoryBreakdown: {
     category: string;
@@ -71,6 +86,7 @@ export const EXPENSE_CATEGORIES = [
   { name: 'Education & Courses', color: '#14b8a6', icon: 'GraduationCap' },
   { name: 'Travel & Vacation', color: '#06b6d4', icon: 'Plane' },
   { name: 'Personal Care', color: '#d946ef', icon: 'Sparkles' },
+  { name: 'Miscellaneous Expense', color: '#a855f7', icon: 'Package' },
   { name: 'Other Expense', color: '#64748b', icon: 'HelpCircle' },
 ] as const;
 
@@ -92,3 +108,8 @@ export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
   { value: 'other', label: 'Other' },
 ];
 
+export const STATUS_OPTIONS: { value: TransactionStatus; label: string }[] = [
+  { value: 'paid', label: 'Paid / Settled' },
+  { value: 'pending', label: 'Pending / Due' },
+  { value: 'note', label: 'Note / Projected' },
+];

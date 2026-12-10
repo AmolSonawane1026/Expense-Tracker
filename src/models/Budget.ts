@@ -3,6 +3,7 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 export interface IBudgetDocument extends Document {
   userId: mongoose.Types.ObjectId;
   category: string;
+  subCategory?: string;
   monthlyLimit: number;
   createdAt: Date;
   updatedAt: Date;
@@ -20,6 +21,11 @@ const BudgetSchema = new Schema<IBudgetDocument>(
       type: String,
       required: [true, 'Category name is required'],
       trim: true,
+    },
+    subCategory: {
+      type: String,
+      trim: true,
+      maxlength: [120, 'Miscellaneous details cannot exceed 120 characters'],
     },
     monthlyLimit: {
       type: Number,

@@ -76,7 +76,7 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const { title, amount, type, category, paymentMethod, date, notes } = body;
+    const { title, amount, type, category, paymentMethod, status, date, notes } = body;
 
     const updateData: Record<string, unknown> = {};
     if (title !== undefined) updateData.title = title.trim();
@@ -93,6 +93,9 @@ export async function PUT(
     if (type !== undefined) updateData.type = type;
     if (category !== undefined) updateData.category = category.trim();
     if (paymentMethod !== undefined) updateData.paymentMethod = paymentMethod;
+    if (status !== undefined && ['paid', 'pending', 'note'].includes(status)) {
+      updateData.status = status;
+    }
     if (date !== undefined) updateData.date = new Date(date);
     if (notes !== undefined) updateData.notes = notes.trim();
 
